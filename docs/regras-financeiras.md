@@ -565,6 +565,42 @@ A estrutura continua igual. Abaixo do card principal, blocos que **só aparecem 
 
 ---
 
+## 6H. Ajustes do teste da v0.8 ✅ v0.9
+
+### 6H.1 Atrasos (item 4)
+- Uma obrigação está **atrasada** quando o vencimento é **anterior a hoje** e ela não está quitada. No dia do vencimento ainda **não** está atrasada.
+- Atrasada mostra o status **"Atrasada" em vermelho**, a data em vermelho e, no lugar do "ref. MM/AAAA", **"venceu há X dias"** ("venceu ontem" para 1 dia). Vale para contas fixas, avulsas, faturas, parcelas de crediário e de empréstimo, em A pagar e onde mais o status aparece.
+- Em A pagar, a seção **Atrasadas** fica no topo, da mais antiga para a mais nova; as outras seções mostram só o que ainda não venceu.
+- Status e dias de atraso são **calculados** com o "hoje" do app, nunca gravados.
+- Exemplo: hoje = 01/12; a Luz venceu em 21/11 → "Atrasada · 21/11/2026 · venceu há 10 dias"; a Internet vence hoje → "Vence 01/12/2026", "Pendente".
+
+### 6H.2 Conta fixa já vencida no cadastro (item 6)
+- No cadastro ou na edição da conta fixa: "Já tenho uma conta deste tipo vencida e não paga", com a data (no passado) e o valor (padrão: o da conta fixa).
+- Cria a obrigação dessa ocorrência com a referência do **mês do vencimento**; ela aparece na hora em A pagar, atrasada.
+- Continua valendo **uma obrigação por conta fixa por mês**: lançar ou preparar aquele mês não duplica, e uma segunda ocorrência no mesmo mês é recusada. Outras vencidas entram como contas avulsas.
+
+### 6H.3 Parcela paga com valor maior (item 9, regra 8.1)
+- Vale para pagar agora (fatura e crediário, como já era) e para parcelas **pagas antes do app**: no cadastro da compra anterior ("Parcelas pagas com valor maior": valor pago, data e natureza) e depois, na parcela ("Corrigir valor pago").
+- O excedente vira despesa em **Encargos financeiros**, na conta do cartão/crediário, **na data do pagamento informada** (mesmo antes do app), com acréscimo na parcela. Como foi pago antes do app, um ajuste do mesmo valor e na mesma data registra o pagamento: **o devido não muda**.
+- Exemplo: parcela de R$ 100,00 paga com R$ 115,00 em 20/09 → despesa de R$ 15,00 (Encargos financeiros) em setembro; o devido da compra é o mesmo.
+- Valor **menor** que a parcela segue a regra de pagamento parcial/desconto de sempre (não muda). Nada é automático: o app pergunta a natureza da diferença.
+
+### 6H.4 Caixinhas com partes por origem (item 7, ADR 0036)
+- Cada caixinha tem **partes**, uma por conta de origem do dinheiro. O saldo de cada parte é **calculado** pelas movimentações; total da caixinha = soma das partes (o mesmo número de antes).
+- **Guardar** de X aumenta a parte X. **Retirar** escolhe a parte e o valor (parcial, até o saldo da parte); o destino padrão é a conta da parte. **Rendimento** é entrada e entra na parte escolhida (padrão: a de banco com mais saldo). **Mover entre partes** muda só a composição: não muda o total, o saldo de nenhuma conta, as entradas, as despesas nem as Análises.
+- **"Sem origem definida"** é o que sobra (total − partes atribuídas): rendimentos antigos e o que não deu para atribuir na migração. Só aparece com saldo e pode ser movida para uma parte real.
+- A caixinha continua **não sendo meio de pagamento**: para gastar, retire primeiro.
+- **Exemplo:** guardar R$ 100,00 do Dinheiro + R$ 50,00 do Banco → partes Dinheiro 100 e Banco 50, total 150. Mover R$ 100,00 Dinheiro → Banco (você depositou o dinheiro físico) → Banco 150, total 150; as contas não mudam. Retirar R$ 30,00 do Banco → Banco 120, total 120; o Banco (conta) +30.
+- Migração: as partes são recalculadas pelo histórico (guardar de X → X; retirada sai primeiro da parte da conta de destino e depois das outras, da mais antiga para a mais nova; rendimentos → "Sem origem definida"). O total de cada caixinha fica idêntico.
+
+### 6H.5 Pré-registros pelas notificações (item 10, só na versão pessoal, ADR 0037)
+- Cada notificação de dinheiro do Mercado Pago ou do Bradesco vira um **pré-registro** no sino. **Nada altera saldo antes da aprovação.**
+- Pix recebido → entrada; Pix enviado → despesa; Pix para/do próprio titular e "Você depositou" → **transferência**.
+- Uma saída e uma entrada de **mesmo valor**, em **bancos diferentes**, com até **10 minutos** de diferença (em qualquer ordem), viram **uma transferência** (origem = conta da saída; destino = conta da entrada). Transferência não entra em gastos nem em entradas.
+- Aprovar cria a movimentação (a regra "sem saldo negativo" vale); "Já lançado?" (mesmo valor, mesma conta, ±1 dia) concilia sem criar nada.
+
+---
+
 ## 7. Regras futuras 🔜
 
 > As seções 7.1 a 7.4 foram detalhadas e implementadas na v0.4: ver a seção 6B.

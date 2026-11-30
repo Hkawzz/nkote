@@ -6,7 +6,7 @@ App Android de finanças pessoais, feito para uso de uma única pessoa.
 - **Feito para substituir a planilha mensal:** contas e carteiras, movimentações (entrada, despesa, transferência e ajuste), categorias, contas a pagar, cartões, parcelamentos, empréstimos e caixinhas.
 - **Regras financeiras explícitas:** estão em [`docs/regras-financeiras.md`](docs/regras-financeiras.md). As decisões técnicas, cada uma com o seu porquê, estão em [`docs/decisoes/`](docs/decisoes/).
 
-> Estado atual: **v0.8.0** (o app passou a se chamar **NKote**; antes era NK Pay). Tem caixinhas (cada objetivo com o seu dinheiro separado, guardar, retirar, mover e rendimento), saldo sem cheque especial, a Início completa (vencimentos, cartões, caixinhas e a receber), backup automático numa pasta escolhida, o assistente Preparar próximo mês, compras parceladas com juros (os juros viram despesa quando cada parcela é paga), parcelas antecipadas antes do app, excluir e arquivar cartões e pessoas, empréstimos (recebidos e concedidos, com juros), a ajuda "?" nos indicadores, o Resumo da Início pelo dinheiro que entra e sai, cartões e crediários (compras parceladas, faturas, compra anterior ao app), categorias com ícone e cor, a nova tela Início, Análises, contas a pagar (contas fixas, contas avulsas e o botão Pagar, com pagamentos parciais, descontos e encargos), contas e carteiras (dinheiro próprio e benefícios), categorias, os 4 tipos de movimentação, a tela Início com o Disponível, o Registro de alterações e **backup e restauração** (Mais → Backup e restauração). O histórico de versões está em [`CHANGELOG.md`](CHANGELOG.md).
+> Estado atual: **v0.9.0**. Novidades: atrasadas no topo de A pagar com "venceu há X dias", conta fixa já vencida no cadastro, valor pago maior em parcelas antigas, filtros por data e categoria, caixinhas com partes por conta de origem, Início com grades adaptativas e ordem das contas, e (só no APK) pré-registros a partir das notificações do Mercado Pago e do Bradesco. Também tem caixinhas (cada objetivo com o seu dinheiro separado, guardar, retirar, mover e rendimento), saldo sem cheque especial, a Início completa (vencimentos, cartões, caixinhas e a receber), backup automático numa pasta escolhida, o assistente Preparar próximo mês, compras parceladas com juros (os juros viram despesa quando cada parcela é paga), parcelas antecipadas antes do app, excluir e arquivar cartões e pessoas, empréstimos (recebidos e concedidos, com juros), a ajuda "?" nos indicadores, o Resumo da Início pelo dinheiro que entra e sai, cartões e crediários (compras parceladas, faturas, compra anterior ao app), categorias com ícone e cor, a nova tela Início, Análises, contas a pagar (contas fixas, contas avulsas e o botão Pagar, com pagamentos parciais, descontos e encargos), contas e carteiras (dinheiro próprio e benefícios), categorias, os 4 tipos de movimentação, a tela Início com o Disponível, o Registro de alterações e **backup e restauração** (Mais → Backup e restauração). O histórico de versões está em [`CHANGELOG.md`](CHANGELOG.md).
 >
 > **Faça backups:** os dados ficam só no celular. Salve o arquivo `.nkote` em um lugar fora dele (por exemplo, o Google Drive). Para trocar de celular, instale o app no novo e use "Restaurar de um arquivo".
 
@@ -64,17 +64,22 @@ A fonte oficial dos APKs é o GitHub Actions (ver abaixo). Compilar localmente �
 Requisitos: JDK 21 e Android SDK (plataforma `android-37.2`), com as variáveis `JAVA_HOME` e `ANDROID_HOME` configuradas.
 
 ```powershell
-# Todos os testes (domínio, banco e interface), sem celular
-.\gradlew.bat testDebugUnitTest
+# Todos os testes (domínio, banco e interface), sem celular, na versão pessoal
+.\gradlew.bat testPessoalDebugUnitTest
 
 # Os mesmos testes, salvando capturas de tela em app/build/outputs/roborazzi/
-.\gradlew.bat testDebugUnitTest -Proborazzi.test.record=true
+.\gradlew.bat testPessoalDebugUnitTest -Proborazzi.test.record=true
 
-# APK de desenvolvimento (app/build/outputs/apk/debug/)
-.\gradlew.bat assembleDebug
+# APK de desenvolvimento (app/build/outputs/apk/pessoal/debug/)
+.\gradlew.bat assemblePessoalDebug
+
+# Confere que a versão da Play não lê notificações
+.\gradlew.bat verificarManifestoPlay
 ```
 
 Em cada PR, o CI publica as capturas de tela como o artefato **capturas-de-tela** (guardado por 3 dias): abra a execução em *Actions* e role até *Artifacts*. O APK de debug **não** é publicado pelo CI; ele é compilado localmente quando necessário.
+
+Desde a v0.9 há duas versões com o mesmo identificador ([ADR 0037](docs/decisoes/0037-versoes-e-notificacoes.md)): **pessoal** (o APK das Releases e o de debug, com a leitura das notificações dos bancos) e **play** (o AAB, sem isso).
 
 O APK de debug tem outro identificador (`com.hkawzz.nkote.debug`) e se chama "NKote debug". Ele é instalado **ao lado** do app oficial, nunca por cima, para que os testes não toquem nos dados reais.
 
@@ -82,7 +87,7 @@ O APK de debug tem outro identificador (`com.hkawzz.nkote.debug`) e se chama "NK
 
 1. O trabalho é feito em uma branch (`feat/...`) e entra na `main` por Pull Request. O workflow `ci.yml` compila e roda os testes em todo PR e em todo push na `main`.
 2. Para publicar, atualiza-se o `CHANGELOG.md` e cria-se uma tag `vX.Y.Z` na `main`.
-3. O workflow `release.yml` compila o APK de release, assina com a keystore guardada nos GitHub Secrets e cria a Release com os arquivos `nkote-vX.Y.Z.apk` e `nkote-vX.Y.Z.aab` (o AAB é para a Play; os dois com a mesma assinatura) e as notas do `CHANGELOG.md`.
+3. O workflow `release.yml` compila o APK de release, assina com a keystore guardada nos GitHub Secrets e cria a Release com os arquivos `nkote-vX.Y.Z.apk` (versão pessoal) e `nkote-vX.Y.Z.aab` (versão play, para a Play Store; os dois com a mesma assinatura) e as notas do `CHANGELOG.md`.
 
 ---
 

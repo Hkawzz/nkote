@@ -4,6 +4,27 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.9.0] - 2026-11-29
+
+> ⚠️ **Antes de atualizar, gere um backup em Mais → Backup e guarde o arquivo fora do celular.**
+> Esta versão atualiza o banco de dados (versão 10): guarda a ordem das contas, calcula as **partes** de cada caixinha pelo histórico (o total de cada caixinha não muda) e cria as tabelas dos pré-registros. O app guarda sozinho uma cópia do banco antes de atualizar. Ela instala **por cima do NKote** (mesma assinatura). Sugestão: teste antes no app de debug, com uma cópia dos dados (`docs/roteiro-teste-v0.9.md`).
+
+Os 10 itens do teste da v0.8.
+
+### Adicionado
+- **Caixinhas com partes:** cada caixinha mostra de qual conta veio cada parte do dinheiro. Retirar escolhendo a parte (o destino padrão é a conta dela), **Entre partes** (ex.: depositou no banco o dinheiro físico guardado; o total não muda) e rendimento na parte escolhida. Rendimentos antigos ficam em "Sem origem definida", que pode ser movida.
+- **Atrasadas:** em A pagar, a seção **Atrasadas** fica no topo, da mais antiga para a mais nova, com "Atrasada" em vermelho e **"venceu há X dias"** no lugar do "ref.". O mesmo texto na Início, no cartão e nos empréstimos.
+- **Conta fixa já vencida:** no cadastro (e na edição), "Já tenho uma conta deste tipo vencida e não paga", com data e valor; ela entra na hora como atrasada.
+- **Valor pago maior em parcelas pagas antes do app:** no cadastro da compra anterior e em "Corrigir valor pago" na parcela. O excedente vira **Encargos financeiros na data do pagamento**; o devido não muda.
+- **Filtros em Movimentações:** por data (um dia ou um intervalo) e por categoria (uma ou várias), com o total do resultado e "Limpar".
+- **Editar ordem das contas** (e dos benefícios), arrastando ou pelas setas.
+- **Só no APK (versão pessoal):** pré-registros pelas notificações do **Mercado Pago** e do **Bradesco**, no sino da Início. Pix recebido vira entrada; Pix enviado, despesa; Pix para você mesmo e "Você depositou" viram transferência (uma saída e uma entrada de mesmo valor em até 10 minutos viram uma transferência só). **Nada muda no saldo até você aprovar.** Configure em Mais → Notificações dos bancos (acesso a notificações, bateria, conta de cada banco e o seu nome). Avisos que o app ainda não sabe ler ficam em "Não reconhecidas".
+
+### Mudado
+- **Início:** sem os blocos Cartões e Caixinhas (continuam nas telas próprias); "Minhas contas" e "Benefícios" ocupam a largura toda quando sobra uma conta na linha.
+- **Release:** o APK é a versão pessoal; o AAB (Play) é a versão play, que não lê notificações.
+- Backups novos usam o formato 2 (a v0.8 não abre); backups antigos continuam sendo restaurados.
+
 ## [0.8.1] - 2026-11-24
 
 > ⚠️ **Antes de atualizar, gere um backup em Mais → Backup e guarde o arquivo fora do celular.**
