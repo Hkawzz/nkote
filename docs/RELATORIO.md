@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.9.0 | 29/11/2026 | Os 10 itens do teste da v0.8: atrasos, caixinhas com partes, filtros, Início, excedente em parcelas antigas e pré-registros pelas notificações (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.9.0) |
 | v0.8.1 | 24/11/2026 | Logo novo (opção 3A): ícone adaptável, selo DEBUG no app de teste e assinatura no Sobre | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.1) |
 | v0.8.0 | 24/11/2026 | NKote: saldo sem cheque especial, caixinhas, Início completa, backup automático e AAB (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.0) |
 | v0.7.0 | 23/11/2026 | Objetivos e reservas, Guardado real no Saldo disponível e roteiro do teste profundo (em validação no app de debug) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.7.0) |
@@ -20,7 +21,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
-## v0.9.0 (em andamento) - Achados do teste da v0.8
+## v0.9.0 (em validação) - Achados do teste da v0.8
 
 **Objetivo:** os 10 itens do teste da v0.8 feito pelo dono em 24/11/2026 (exceção aprovada à regra "nada novo antes da v1.0"). Fonte: `planejamento/briefing-v0.9-autonomo.md`.
 
@@ -36,6 +37,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | [#80](https://github.com/Hkawzz/nkote/pull/80) | Filtros de Movimentações (item 8) | Data (um dia ou um intervalo) e categorias (uma ou várias), combináveis com tipo e conta; "Filtros ativos" com "Limpar"; com filtro, o total do resultado (entradas e despesas separadas, sem transferências e ajustes) | ✅ |
 | [#81](https://github.com/Hkawzz/nkote/pull/81) | Caixinhas com partes (item 7) | Cada caixinha mostra as partes por conta de origem; retirar escolhendo a parte (destino padrão = a conta dela), "Entre partes", rendimento na parte escolhida, histórico com a parte. Banco 9 (`parte_caixinha`), migração com recálculo pelo histórico, backup formato 2 (antigos recalculam) | ✅ |
 | [#82](https://github.com/Hkawzz/nkote/pull/82) | Versões e notificações (item 10) | Flavors `pessoal` (APK) e `play` (AAB), mesmo `applicationId`; só a pessoal lê as notificações do Mercado Pago e do Bradesco e tem o sino; `verificarManifestoPlay` no CI e na Release. Banco 10 (pré-registros, configuração, não reconhecidas). Pareamento de transferências em 10 min, aprovar/editar/ignorar/conciliar, "Já lançado?", Não reconhecidas com copiar, compartilhar e "Lançar a partir desta" | ✅ |
+| [#83](https://github.com/Hkawzz/nkote/pull/83) | Documentação e release | Regra 6H (atrasos, conta fixa vencida, excedente, partes com o exemplo numérico, pré-registros), ADRs 0035 a 0038, CHANGELOG, `docs/roteiro-teste-v0.9.md`, README e tag `v0.9.0` | ✅ |
 
 **Decisões tomadas sozinho**
 - **Arrastar sem biblioteca** (ADR 0035): alça com o gesto do próprio Compose, mais setas de subir e descer. Evita uma dependência nova para uma lista curta, e as setas servem para acessibilidade e testes.
@@ -55,7 +57,21 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 **Teste da migração 8 → 9 (portão):** no banco v8 fiel do `MigracaoV9Test`, com 3 caixinhas (guardar de várias contas, retirada, rendimentos e mover entre caixinhas), o total de cada caixinha ficou idêntico e a soma das partes bate. **2 das 3 caixinhas ficaram com "Sem origem definida"** (as que tinham rendimentos antigos).
 
-**Pendências:** nenhuma até aqui.
+**Portões do briefing para publicar**
+
+| Portão | Resultado |
+|---|---|
+| CI verde | ✅ em todos os PRs (#77 a #83) |
+| Testes existentes passando (ou alteração justificada) | ✅ Dos **273** da v0.8.1, todos passam. Linhas alteradas, todas justificadas nos PRs: os testes de migração antigos ignoram colunas novas (`COLUNAS_NOVAS`) e usam `NkPayBanco.VERSAO`; `InicioCompletaUiTest` (Cartões e Caixinhas saíram), `APagarTest` (seção Atrasadas), `ParcelaEmprestimoUiTest` ("venceu há"), `SobreUiTest` não mudou nesta versão |
+| Migração v0.8 → v0.9 fiel, com caixinhas (guardar de várias contas, retiradas, rendimentos) e total idêntico | ✅ `MigracaoV8Test`, `MigracaoV9Test` (total de cada caixinha idêntico; 2 de 3 com "Sem origem definida") e `MigracaoV10Test` |
+| Matriz de backup (`.nkpay`, `.nkote` da v0.8 e da v0.9 ida e volta) | ✅ `BackupNkpayTest`, `MigracaoV7Test`, `MigracaoV9Test` (v0.8 recalcula as partes; v0.9 ida e volta com movimento entre partes; a v0.8 recusa a v0.9), `MigracaoV10Test` (pré-registros e configuração) |
+| Regressões: Pagar das fixas, fatura/parcela, Preparar mês sem duplicar a atrasada | ✅ `PagamentoServicoTest`, `PagamentoCreditoTest`, `PagamentoEmprestimoTest`, `PrepararMesTest` e `AtrasosUiTest` (lançar/preparar o mês da conta já vencida não duplica) |
+| Testes novos dos itens 4, 6, 7, 9 e 10 | ✅ `AtrasosUiTest`, `PartesCaixinhaTest`, `ExcedenteTest`, `NotificacoesTest`, `SinoUiTest` (e `FiltrosMovimentacoesTest`, `InicioV09UiTest`) |
+| Manifesto da play sem `BIND_NOTIFICATION_LISTENER_SERVICE` | ✅ tarefa `verificarManifestoPlay` (CI e Release); conferido também no APK pessoal, que tem o serviço |
+
+No total, **303 testes** na versão pessoal, todos passando. APK de debug `nkote-v0.9.0-debug.apk` (versão pessoal, `0.9.0-debug`) na pasta local de APKs, ao lado do da v0.8.0.
+
+**Pendências:** os modelos de compra no cartão, débito, boleto e pagamento de fatura dos dois bancos ainda não existem (formatos desconhecidos): vêm numa v0.9.x a partir das "Não reconhecidas". O nome dos pacotes dos apps dos bancos precisa ser confirmado no seu celular (ADR 0038).
 
 **Problemas encontrados:**
 - Início (#77): os testes de migração antigos (`MigracaoTest`, `MigracaoV3Test` a `MigracaoV7Test`) comparam as linhas do banco antigo com o banco migrado até a versão atual, e a coluna nova `conta.ordem` aparecia na comparação. Mudança mínima: a foto das linhas ignora as colunas acrescentadas depois (`COLUNAS_NOVAS`, conferidas no `MigracaoV8Test`); no `MigracaoV7Test`, 4 linhas trocaram a versão fixa 7 por `NkPayBanco.VERSAO`. Nenhuma regra testada mudou. No `InicioCompletaUiTest` (v0.8), 2 linhas que esperavam os blocos Cartões e Caixinhas agora conferem que eles **não** aparecem (item 1).
