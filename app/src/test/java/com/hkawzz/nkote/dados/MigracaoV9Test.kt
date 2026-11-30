@@ -163,7 +163,7 @@ class MigracaoV9Test {
             val bytes = ByteArrayOutputStream().also { runBlocking { servico.exportar(it) } }.toByteArray()
             val lido = servico.ler(ByteArrayInputStream(bytes))
             assertEquals(2, lido.manifesto.formato)
-            assertEquals(9, lido.manifesto.versaoBanco)
+            assertEquals(NkPayBanco.VERSAO, lido.manifesto.versaoBanco)
             assertTrue(lido.manifesto.partesCaixinha > 0)
 
             // v0.9 → v0.9: ida e volta sem perda (inclusive o movimento entre partes).

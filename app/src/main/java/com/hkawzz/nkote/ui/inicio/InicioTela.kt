@@ -105,6 +105,8 @@ fun InicioTela(
     aoVerObjetivos: () -> Unit = {},
     // v0.9 (item 5): abre "Editar ordem" das contas.
     aoEditarOrdem: () -> Unit = {},
+    // v0.9 (item 10): o sino dos pré-registros (só na versão pessoal).
+    aoAbrirPreRegistros: () -> Unit = {},
 ) {
     val container = LocalContainer.current
     val visao by container.visao.collectAsState()
@@ -120,7 +122,10 @@ fun InicioTela(
         val r = v.resumo
 
         Column(Modifier.padding(espaco).fillMaxSize().verticalScroll(rememberScrollState())) {
-            NkTituloTela("Início")
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) { NkTituloTela("Início") }
+                com.hkawzz.nkote.versao.RecursosDaVersao.Sino(aoAbrirPreRegistros)
+            }
 
             // --- 1. Disponível (destaque 1 de 1) ---
             NkCardDestaque {

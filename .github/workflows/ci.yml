@@ -35,7 +35,7 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Testes (domínio, banco e interface) + capturas de tela
-        run: ./gradlew testDebugUnitTest -Proborazzi.test.record=true --console=plain
+        run: ./gradlew testPessoalDebugUnitTest -Proborazzi.test.record=true --console=plain
 
       - name: Guardar as capturas de tela
         if: always()
@@ -48,8 +48,12 @@ jobs:
 
       # Só confere que o APK de debug compila. Ele NÃO é enviado como artefato: o repositório
       # é público, e builds de debug nunca são distribuídos (os de teste são feitos localmente).
-      - name: Compilar APK de debug
-        run: ./gradlew assembleDebug --console=plain
+      - name: Compilar APKs de debug (pessoal e play)
+        run: ./gradlew assemblePessoalDebug assemblePlayDebug --console=plain
+
+      # v0.9 (ADR 0037): a versão da Play nunca pode ler notificações.
+      - name: Conferir o manifesto da versão play
+        run: ./gradlew verificarManifestoPlay --console=plain
 
       - name: Guardar relatório dos testes se algo falhar
         if: failure()

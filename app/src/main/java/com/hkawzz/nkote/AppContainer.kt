@@ -59,6 +59,8 @@ class AppContainer(
     val categorias = CategoriaRepositorio(banco, auditor, relogio)
     val movimentacoes = MovimentacaoRepositorio(banco, auditor, relogio)
     val auditoria = AuditoriaRepositorio(banco)
+    /** v0.9 (item 10, ADR 0037): pré-registros das notificações dos bancos (usados só na versão pessoal). */
+    val notificacoes = com.hkawzz.nkote.dados.NotificacoesServico(banco, auditor, relogio, movimentacoes)
     // v0.8 (V3): restaurar um backup da v0.7 dá caixinhas zeradas aos objetivos antigos.
     val backup = BackupServico(banco, relogio, BuildConfig.VERSION_NAME, pastaCopias, registroBackup) { objetivos.converterObjetivosAntigos() }
 

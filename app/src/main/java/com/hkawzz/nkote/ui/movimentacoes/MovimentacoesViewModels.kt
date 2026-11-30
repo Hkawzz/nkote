@@ -77,6 +77,8 @@ class MovimentacaoFormViewModel(
     private val container: AppContainer,
     private val id: String?,
     contaInicial: String?,
+    /** v0.9 (item 10): "Lançar a partir desta" já chega com o valor (em centavos). */
+    valorInicial: Long? = null,
 ) : ViewModel() {
 
     var carregado by mutableStateOf(id == null); private set
@@ -84,7 +86,7 @@ class MovimentacaoFormViewModel(
     var contaId by mutableStateOf(contaInicial)
     var contaDestinoId by mutableStateOf<String?>(null)
     var categoriaId by mutableStateOf<String?>(null)
-    var valorTexto by mutableStateOf("0,00")
+    var valorTexto by mutableStateOf(valorInicial?.let { Dinheiro.formatarSemSimbolo(it) } ?: "0,00")
     var novoSaldoTexto by mutableStateOf("")
     var modoAjuste by mutableStateOf(ModoAjuste.NOVO_SALDO)
     var data by mutableStateOf(container.relogio.hoje())

@@ -31,6 +31,8 @@ import androidx.room.RoomDatabase
         ConfiguracaoBackupEntidade::class,
         // Versão 9 (v0.9): partes das caixinhas.
         ParteCaixinhaEntidade::class,
+        // Versão 10 (v0.9): pré-registros das notificações dos bancos (vazias na versão play).
+        PreRegistroEntidade::class, ConfiguracaoNotificacoesEntidade::class, BancoNotificacoesEntidade::class, NotificacaoNaoReconhecidaEntidade::class,
     ],
     version = NkPayBanco.VERSAO,
     exportSchema = true,
@@ -53,10 +55,13 @@ abstract class NkPayBanco : RoomDatabase() {
     abstract fun movimentoReservaDao(): MovimentoReservaDao
     abstract fun configuracaoBackupDao(): ConfiguracaoBackupDao
     abstract fun parteCaixinhaDao(): ParteCaixinhaDao
+    abstract fun preRegistroDao(): PreRegistroDao
+    abstract fun configuracaoNotificacoesDao(): ConfiguracaoNotificacoesDao
+    abstract fun naoReconhecidaDao(): NaoReconhecidaDao
 
     companion object {
         /** Versão do esquema. Também vai no manifesto de cada backup. */
-        const val VERSAO = 9
+        const val VERSAO = 10
         const val NOME_ARQUIVO = "nk-pay.db"
 
         fun criar(context: Context): NkPayBanco {

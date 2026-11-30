@@ -222,7 +222,35 @@ val MIGRACAO_8_9 = object : Migration(8, 9) {
     }
 }
 
-val MIGRACOES = arrayOf(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9)
+/**
+ * 9 → 10 (v0.9, item 10, ADR 0037): só tabelas novas e vazias para os pré-registros das
+ * notificações dos bancos (existem nas versões pessoal e play). Nenhuma tabela existente muda.
+ * SQL copiado do esquema 10 exportado pelo Room.
+ */
+val MIGRACAO_9_10 = object : Migration(9, 10) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `pre_registro` (`id` TEXT NOT NULL, `banco` TEXT NOT NULL, `modelo` TEXT NOT NULL, `sentido` TEXT NOT NULL, " +
+                "`tipoSugerido` TEXT NOT NULL, `valorCentavos` INTEGER NOT NULL, `contraparte` TEXT, `quando` INTEGER NOT NULL, `contaOrigemId` TEXT, " +
+                "`contaDestinoId` TEXT, `categoriaId` TEXT, `descricao` TEXT NOT NULL, `status` TEXT NOT NULL, `chave` TEXT NOT NULL, `chavePar` TEXT, " +
+                "`bancoPar` TEXT, `movimentacaoId` TEXT, `criadoEm` INTEGER NOT NULL, `atualizadoEm` INTEGER NOT NULL, `excluidoEm` INTEGER, PRIMARY KEY(`id`))",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_pre_registro_status` ON `pre_registro` (`status`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_pre_registro_chave` ON `pre_registro` (`chave`)")
+        db.execSQL("CREATE TABLE IF NOT EXISTS `configuracao_notificacoes` (`id` TEXT NOT NULL, `titular` TEXT, `atualizadoEm` INTEGER NOT NULL, PRIMARY KEY(`id`))")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `banco_notificacoes` (`banco` TEXT NOT NULL, `ativo` INTEGER NOT NULL, `contaId` TEXT, `cartaoId` TEXT, " +
+                "`pacotes` TEXT, `atualizadoEm` INTEGER NOT NULL, PRIMARY KEY(`banco`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `notificacao_nao_reconhecida` (`id` TEXT NOT NULL, `pacote` TEXT NOT NULL, `titulo` TEXT NOT NULL, " +
+                "`texto` TEXT NOT NULL, `quando` INTEGER NOT NULL, `chave` TEXT NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_notificacao_nao_reconhecida_chave` ON `notificacao_nao_reconhecida` (`chave`)")
+    }
+}
+
+val MIGRACOES = arrayOf(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9, MIGRACAO_9_10)
 
 /**
  * Rede de segurança: ANTES de o Room migrar, copia o arquivo do banco (e os arquivos

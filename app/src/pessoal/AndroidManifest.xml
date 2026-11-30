@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.9 (item 10, ADR 0037): SÓ na versão pessoal. A versão play não tem este serviço nem a permissão
+     (o CI confere o manifesto final da play com a tarefa verificarManifestoPlay). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <service
+            android:name="com.hkawzz.nkote.versao.LeitorDeNotificacoes"
+            android:exported="true"
+            android:label="Notificações dos bancos (NKote)"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
