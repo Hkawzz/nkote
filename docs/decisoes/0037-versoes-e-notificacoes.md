@@ -1,0 +1,14 @@
+# 0037 — Versões pessoal e Play, e pré-registros pelas notificações
+
+**Estado:** aceita (briefing da v0.9: item 10) · v0.9
+
+## Decisão
+- **Dois product flavors com o mesmo `applicationId`:** `pessoal` (APK das Releases e o app de debug) e `play` (AAB para a Play). A assinatura, a keystore e os Secrets não mudaram; nos workflows, só as tarefas de build trocaram (`testPessoalDebugUnitTest`, `assemblePessoalRelease`, `bundlePlayRelease`).
+- **Só a versão pessoal lê notificações:** o `LeitorDeNotificacoes` (NotificationListenerService) e a permissão `BIND_NOTIFICATION_LISTENER_SERVICE` ficam no manifesto de `src/pessoal`. O sino, as telas de pré-registros e Mais → Notificações dos bancos também. Um único ponto de ligação (`RecursosDaVersao`) existe nos dois flavors; na `play` ele é vazio.
+- **Conferência automática:** a tarefa Gradle `verificarManifestoPlay` falha se o manifesto final da `play` contiver `BIND_NOTIFICATION_LISTENER_SERVICE`. Roda no CI e na Release.
+- **Banco igual nos dois (versão 10):** `pre_registro`, `configuracao_notificacoes`, `banco_notificacoes` e `notificacao_nao_reconhecida` existem nas duas versões; na `play` ficam vazias. Os backups continuam compatíveis entre elas.
+- **Leitura:** pacote fora da lista dos bancos ligados é descartado antes de ler qualquer coisa. Resumos de grupo e notificações contínuas são ignorados. A mesma notificação reapresentada (pacote + id/tag + título + texto) é tratada uma vez só. Título e texto (o expandido, quando há); valor brasileiro convertido para centavos sem `Double`; nomes comparados sem acentos, maiúsculas nem espaços extras.
+- **Modelos** numa lista só (`NotificacoesBancos.modelos`): Bradesco "Pix recebido"/"Pix enviado" ("pra" ou "para"), Mercado Pago "Você recebeu R$ …" (valor no título) e "Seu dinheiro já está disponível" (sempre entre contas próprias). Pix para ou do titular vira transferência.
+- **Pareamento:** uma saída e uma entrada de mesmo valor, em bancos diferentes, com até 10 minutos de diferença (em qualquer ordem), viram um único pré-registro de transferência. Sem par: saída para o titular = transferência com destino a escolher; "depositou" = origem a escolher.
+- **Pré-registros não mexem em saldo.** Aprovar cria a movimentação pelo repositório de sempre (a regra "sem saldo negativo" vale); categoria sugerida pela última movimentação com a mesma descrição. Antes de aprovar, "Já lançado?" procura lançamento com o mesmo valor, na mesma conta e ±1 dia: conciliar marca sem criar nada. Aprovar, editar, ignorar e conciliar são auditados.
+- **Não reconhecidas:** guardadas só no celular (máximo 200, até 30 dias), com copiar, compartilhar, apagar e "Lançar a partir desta". Não vão no backup. Pré-registros e a configuração vão.

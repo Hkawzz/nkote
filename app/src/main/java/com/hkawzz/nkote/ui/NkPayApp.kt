@@ -145,6 +145,7 @@ fun NkPayApp() {
                     aoAbrirConta = { navController.navigate(Rotas.conta(it)) },
                     aoFazerBackup = { navController.navigate(Rotas.BACKUP) },
                     aoEditarOrdem = { navController.navigate(Rotas.ORDEM_CONTAS) },
+                    aoAbrirPreRegistros = { navController.navigate(com.hkawzz.nkote.versao.RecursosDaVersao.ROTA_SINO) },
                     // v0.8 (V1): atalhos dos blocos.
                     aoAbrirVencimento = { d ->
                         navController.navigate(
@@ -376,6 +377,8 @@ fun NkPayApp() {
                 }
                 composable(Rotas.SOBRE) { SobreTela(aoVoltar = { navController.popBackStack() }) }
                 composable(Rotas.ORDEM_CONTAS) { com.hkawzz.nkote.ui.contas.OrdemDasContasTela(aoVoltar = { navController.popBackStack() }) }
+                // v0.9 (item 10, ADR 0037): telas que só existem na versão pessoal (na play, nada).
+                com.hkawzz.nkote.versao.RecursosDaVersao.registrarRotas(this, navController)
                 composable(Rotas.BACKUP) { BackupTela(aoVoltar = { navController.popBackStack() }) }
                 composable(Rotas.CONTAS_FIXAS) {
                     ContasFixasTela(
@@ -397,11 +400,13 @@ fun NkPayApp() {
                 arguments = listOf(
                     navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null },
                     navArgument("conta") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    navArgument("valor") { type = NavType.StringType; nullable = true; defaultValue = null },
                 ),
             ) { entrada ->
                 MovimentacaoFormTela(
                     id = entrada.arguments?.getString("id"),
                     contaInicial = entrada.arguments?.getString("conta"),
+                    valorInicial = entrada.arguments?.getString("valor")?.toLongOrNull(),
                     aoVoltar = { navController.popBackStack() },
                     // v0.8 (D1): "Abrir ..." leva à tela que resolve o lançamento protegido.
                     aoAbrirProtegida = { destino ->

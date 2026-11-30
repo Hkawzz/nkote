@@ -91,6 +91,15 @@ android {
         }
     }
 
+    // v0.9 (item 10, ADR 0037): duas versões com o MESMO applicationId e o mesmo banco.
+    // pessoal: APK das Releases (e o app de debug), com a leitura das notificações dos bancos.
+    // play: AAB para a Play, SEM o serviço de notificações, a permissão, o sino e as telas disso.
+    flavorDimensions += "distribuicao"
+    productFlavors {
+        create("pessoal") { dimension = "distribuicao" }
+        create("play") { dimension = "distribuicao" }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
@@ -139,4 +148,22 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.roborazzi.junit.rule)
+}
+
+// v0.9 (item 10, ADR 0037): falha se o manifesto final da versão Play pedir acesso às notificações.
+val verificarManifestoPlay by tasks.registering {
+    group = "verification"
+    description = "Confere que a versão play não tem o serviço nem a permissão de leitura de notificações."
+    dependsOn("processPlayReleaseMainManifest", "processPlayDebugMainManifest")
+    val pasta = layout.buildDirectory.dir("intermediates")
+    doLast {
+        val manifestos = pasta.get().asFile.walkTopDown()
+            .filter { it.name == "AndroidManifest.xml" && it.path.contains("merged_manifest") && it.path.contains("play", ignoreCase = true) }
+            .toList()
+        check(manifestos.isNotEmpty()) { "Manifesto mesclado da versão play não encontrado." }
+        for (m in manifestos) {
+            check(!m.readText().contains("BIND_NOTIFICATION_LISTENER_SERVICE")) { "A versão play pede BIND_NOTIFICATION_LISTENER_SERVICE: ${m.path}" }
+        }
+        println("Manifesto da versão play conferido (${manifestos.size} arquivo(s)): sem leitura de notificações.")
+    }
 }

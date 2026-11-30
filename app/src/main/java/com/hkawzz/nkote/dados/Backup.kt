@@ -79,6 +79,11 @@ data class DadosBackup(
     // Versão 9 do banco (v0.9, formato 2): partes das caixinhas. Backups antigos não têm:
     // as partes são recalculadas pelo histórico na restauração (ADR 0036).
     val partesCaixinha: List<ParteCaixinhaEntidade> = emptyList(),
+    // Versão 10 do banco (v0.9): pré-registros e a configuração das notificações dos bancos.
+    // As "não reconhecidas" ficam fora do backup (briefing da v0.9).
+    val preRegistros: List<PreRegistroEntidade> = emptyList(),
+    val configuracoesNotificacoes: List<ConfiguracaoNotificacoesEntidade> = emptyList(),
+    val bancosNotificacoes: List<BancoNotificacoesEntidade> = emptyList(),
 )
 
 /** Um backup lido e validado, pronto para ser restaurado. */
@@ -122,6 +127,7 @@ class BackupServico(
                 dao.contasFixas(), dao.obrigacoes(), dao.pagamentos(), dao.ajustesDeObrigacao(),
                 dao.compras(), dao.pagamentosDeFatura(), dao.emprestimos(), dao.pendenciasLevadas(),
                 dao.objetivos(), dao.movimentosReserva(), dao.partesCaixinha(),
+                dao.preRegistros(), dao.configuracoesNotificacoes(), dao.bancosNotificacoes(),
             )
         }
         val bytesDados = json.encodeToString(DadosBackup.serializer(), dados).toByteArray(Charsets.UTF_8)
@@ -262,6 +268,9 @@ class BackupServico(
         banco.withTransaction {
             // Apaga de "fora para dentro" (quem aponta antes de quem é apontado)...
             dao.apagarPartesCaixinha()
+            dao.apagarPreRegistros()
+            dao.apagarConfiguracoesNotificacoes()
+            dao.apagarBancosNotificacoes()
             dao.apagarMovimentosReserva()
             dao.apagarObjetivos()
             dao.apagarPendenciasLevadas()
@@ -292,6 +301,9 @@ class BackupServico(
             dao.inserirMovimentosReserva(d.movimentosReserva)
             // v0.9 (ADR 0036): backup de antes das partes → recalcula pelo histórico, como a migração 8 → 9.
             dao.inserirPartesCaixinha(if (backup.manifesto.versaoBanco < 9) partesRecalculadas(d.contas, d.movimentacoes) else d.partesCaixinha)
+            dao.inserirPreRegistros(d.preRegistros)
+            dao.inserirConfiguracoesNotificacoes(d.configuracoesNotificacoes)
+            dao.inserirBancosNotificacoes(d.bancosNotificacoes)
             dao.inserirAuditoria(d.auditoria)
             val m = backup.manifesto
             dao.inserirAuditoria(

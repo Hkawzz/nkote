@@ -90,9 +90,9 @@ object Rotas {
     fun contaForm(id: String? = null) = if (id == null) "mais/conta-form" else "mais/conta-form?id=$id"
 
     /** Formulário de movimentação. Sem id: nova. `conta`: conta já escolhida. */
-    const val MOVIMENTACAO_FORM = "movimentacao-form?id={id}&conta={conta}"
-    fun movimentacaoForm(id: String? = null, conta: String? = null): String {
-        val params = listOfNotNull(id?.let { "id=$it" }, conta?.let { "conta=$it" })
+    const val MOVIMENTACAO_FORM = "movimentacao-form?id={id}&conta={conta}&valor={valor}"
+    fun movimentacaoForm(id: String? = null, conta: String? = null, valor: Long? = null): String {
+        val params = listOfNotNull(id?.let { "id=$it" }, conta?.let { "conta=$it" }, valor?.let { "valor=$it" })
         return if (params.isEmpty()) "movimentacao-form" else "movimentacao-form?" + params.joinToString("&")
     }
 }

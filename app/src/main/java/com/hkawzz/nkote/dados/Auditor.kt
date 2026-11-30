@@ -61,5 +61,6 @@ class Auditor(private val dao: AuditoriaDao, private val relogio: Relogio) {
         const val OBJETIVO = "objetivo"
         const val MOVIMENTO_RESERVA = "movimento_reserva"
         const val PARTE_CAIXINHA = "parte_caixinha"
+        const val PRE_REGISTRO = "pre_registro"
     }
 }

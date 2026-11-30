@@ -40,3 +40,5 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0034](0034-backup-automatico-e-inicio.md) | Backup automático, Início completa e preparação para a Play | Aceita |
 | [0035](0035-inicio-v09-e-ordem-das-contas.md) | Início da v0.9 e ordem das contas | Aceita |
 | [0036](0036-partes-das-caixinhas.md) | Caixinhas com partes por origem (banco 9) | Aceita |
+| [0037](0037-versoes-e-notificacoes.md) | Versões pessoal e Play, e pré-registros pelas notificações | Aceita |
+| [0038](0038-pacotes-dos-bancos.md) | Pacotes dos apps dos bancos | Aceita |

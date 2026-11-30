@@ -22,6 +22,7 @@ import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.ShoppingCart
 import androidx.compose.material.icons.rounded.Star
@@ -62,7 +63,10 @@ private val itensMais = listOf(
     ItemMais(Rotas.BACKUP, "Backup e restauração", Icons.Rounded.Lock),
     ItemMais(Rotas.REGISTRO, "Registro de alterações", Icons.Rounded.Edit),
     ItemMais(Rotas.SOBRE, "Sobre", Icons.Rounded.Info),
-)
+) + com.hkawzz.nkote.versao.RecursosDaVersao.itensMais.map { (rota, titulo) ->
+    // v0.9 (item 10): "Notificações dos bancos", só na versão pessoal.
+    ItemMais(rota, titulo, Icons.Rounded.Notifications)
+}
 
 @Composable
 fun MaisTela(aoAbrir: (String) -> Unit) {

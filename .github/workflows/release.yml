@@ -89,14 +89,15 @@ jobs:
           NKPAY_KEY_ALIAS: ${{ secrets.NKPAY_KEY_ALIAS }}
           NKPAY_KEY_PASSWORD: ${{ secrets.NKPAY_KEY_PASSWORD }}
         run: >
-          ./gradlew testDebugUnitTest assembleRelease bundleRelease --console=plain
+          ./gradlew testPessoalDebugUnitTest assemblePessoalRelease bundlePlayRelease verificarManifestoPlay --console=plain
           -PnkpayVersion=${{ steps.versao.outputs.versao }}
 
       - name: Verificar a assinatura e renomear o APK
         env:
           VERSAO: ${{ steps.versao.outputs.versao }}
         run: |
-          APK="app/build/outputs/apk/release/app-release.apk"
+          # v0.9 (ADR 0037): o APK das Releases é a versão pessoal.
+          APK="app/build/outputs/apk/pessoal/release/app-pessoal-release.apk"
           test -f "$APK" || { echo "::error::APK assinado não encontrado (assinatura falhou?)"; exit 1; }
           APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           "$APKSIGNER" verify --print-certs "$APK" | tee assinatura.txt
@@ -120,7 +121,8 @@ jobs:
         env:
           VERSAO: ${{ steps.versao.outputs.versao }}
         run: |
-          AAB="app/build/outputs/bundle/release/app-release.aab"
+          # v0.9 (ADR 0037): o AAB é a versão play (sem leitura de notificações).
+          AAB="app/build/outputs/bundle/playRelease/app-play-release.aab"
           test -f "$AAB" || { echo "::error::AAB assinado não encontrado (assinatura falhou?)"; exit 1; }
           keytool -printcert -jarfile "$AAB" | tee assinatura-aab.txt
           if grep -qi "CN=Android Debug" assinatura-aab.txt; then

@@ -270,9 +270,10 @@ fun MovimentacaoFormTela(
     contaInicial: String?,
     aoVoltar: () -> Unit,
     aoAbrirProtegida: (com.hkawzz.nkote.dados.DestinoProtegido) -> Unit = {},
+    valorInicial: Long? = null,
 ) {
     val container = LocalContainer.current
-    val vm = nkViewModel(chave = "mov-form-$id-$contaInicial") { MovimentacaoFormViewModel(it, id, contaInicial) }
+    val vm = nkViewModel(chave = "mov-form-$id-$contaInicial-$valorInicial") { MovimentacaoFormViewModel(it, id, contaInicial, valorInicial) }
     val visao by container.visao.collectAsState()
     var confirmarExclusao by rememberSaveable { mutableStateOf(false) }
 
