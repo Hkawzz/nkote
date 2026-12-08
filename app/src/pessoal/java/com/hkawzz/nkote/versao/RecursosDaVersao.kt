@@ -96,6 +96,13 @@ object RecursosDaVersao {
         }
     }
 
+    /** v0.10 (ADR 0040): Mais → Backup → "Computador" (cópia para o PC). */
+    @Composable
+    fun SecaoComputador() = SecaoComputadorPessoal()
+
+    /** v0.10 (ADR 0040): faz a cópia para o PC quando o app vai para segundo plano. */
+    fun aoIniciarApp(app: android.app.Application) = CopiaParaPc.observarSegundoPlano(app)
+
     fun registrarRotas(construtor: NavGraphBuilder, nav: NavHostController) = with(construtor) {
         composable(ROTA_SINO) { PreRegistrosTela(aoVoltar = { nav.popBackStack() }, aoEditar = { nav.navigate("pre-registro/$it") }) }
         composable(ROTA_EDITAR, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->

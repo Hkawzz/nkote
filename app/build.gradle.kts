@@ -124,6 +124,8 @@ dependencies {
     implementation(libs.androidx.compose.material.icons.core)
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
+    // v0.10 (ADR 0040): saber quando o app vai para segundo plano (cópia para o PC, versão pessoal).
+    implementation(libs.androidx.lifecycle.process)
     implementation(libs.androidx.navigation.compose)
     // v0.10 (ADR 0039): regras, banco (Room) e backup vêm do módulo compartilhado.
     implementation(project(":nucleo"))

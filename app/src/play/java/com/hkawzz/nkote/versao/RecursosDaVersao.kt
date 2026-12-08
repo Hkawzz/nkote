@@ -18,4 +18,10 @@ object RecursosDaVersao {
     val itensMais: List<Pair<String, String>> = emptyList()
 
     fun registrarRotas(construtor: NavGraphBuilder, nav: NavHostController) = Unit
+
+    /** v0.10 (ADR 0040): a cópia para o PC é só da versão pessoal. */
+    @Composable
+    fun SecaoComputador() = Unit
+
+    fun aoIniciarApp(app: android.app.Application) = Unit
 }
