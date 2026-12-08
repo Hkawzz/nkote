@@ -42,3 +42,4 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0036](0036-partes-das-caixinhas.md) | Caixinhas com partes por origem (banco 9) | Aceita |
 | [0037](0037-versoes-e-notificacoes.md) | Versões pessoal e Play, e pré-registros pelas notificações | Aceita |
 | [0038](0038-pacotes-dos-bancos.md) | Pacotes dos apps dos bancos | Aceita |
+| [0039](0039-modulo-nucleo.md) | Módulo compartilhado `:nucleo` (Android + JVM) | Aceita |

@@ -2,8 +2,6 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
-    alias(libs.plugins.ksp)
-    alias(libs.plugins.room)
     // Capturas de tela geradas na JVM (sem celular), para revisar o visual.
     alias(libs.plugins.roborazzi)
 }
@@ -11,9 +9,7 @@ plugins {
 // Room grava o esquema de cada versão do banco em app/schemas/ (versionado no Git).
 // É com esses arquivos que as migrações são escritas e testadas: uma atualização do
 // app nunca pode apagar os dados. Ver docs/decisoes/0008-banco-de-dados.md.
-room {
-    schemaDirectory("$projectDir/schemas")
-}
+// v0.10 (ADR 0039): o banco agora é declarado no módulo :nucleo, que grava o esquema aqui.
 
 // ---------------------------------------------------------------------------
 // Versão do app
@@ -113,6 +109,8 @@ android {
     testOptions {
         // Necessário para os testes do banco (Robolectric) rodarem na JVM, sem emulador.
         unitTests.isIncludeAndroidResources = true
+        // v0.10 (ADR 0039): onde o teste de paridade grava o .nkote fictício para o :nucleo abrir na JVM.
+        unitTests.all { it.systemProperty("paridade.pasta", layout.buildDirectory.dir("paridade").get().asFile.path) }
     }
 }
 
@@ -127,9 +125,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.runtime.compose)
     implementation(libs.androidx.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
-    implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
-    ksp(libs.androidx.room.compiler)
+    // v0.10 (ADR 0039): regras, banco (Room) e backup vêm do módulo compartilhado.
+    implementation(project(":nucleo"))
     implementation(libs.kotlinx.serialization.json)
     // v0.8: backup automático em segundo plano (ADR 0034). Não usa internet.
     implementation(libs.androidx.work.runtime.ktx)

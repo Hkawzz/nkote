@@ -1,14 +1,14 @@
 package com.hkawzz.nkote.dados
 
-import android.content.Context
 import androidx.room.Database
-import androidx.room.Room
 import androidx.room.RoomDatabase
 
 /**
  * O banco de dados do app (SQLite, via Room).
  *
  * - exportSchema = true: o esquema de cada versão vai para app/schemas/ (no Git).
+ * - v0.10 (ADR 0039): esta declaração mora no módulo :nucleo, usado pelo app Android e pelo
+ *   app de PC. O esquema (e o identityHash) não muda.
  * - NUNCA usar fallbackToDestructiveMigration: isso apagaria os dados reais quando
  *   a versão do banco mudasse. Cada mudança de versão precisa de uma migração
  *   escrita à mão e testada. Ver docs/decisoes/0008-banco-de-dados.md.
@@ -63,19 +63,6 @@ abstract class NkPayBanco : RoomDatabase() {
         /** Versão do esquema. Também vai no manifesto de cada backup. */
         const val VERSAO = 10
         const val NOME_ARQUIVO = "nk-pay.db"
-
-        fun criar(context: Context): NkPayBanco {
-            val app = context.applicationContext
-            // Antes de qualquer migração, guarda uma cópia do arquivo do banco como está.
-            copiarAntesDeMigrar(
-                arquivoBanco = app.getDatabasePath(NOME_ARQUIVO),
-                pastaCopias = java.io.File(app.filesDir, "copias-antes-de-migrar"),
-                versaoAtual = VERSAO,
-                agora = System.currentTimeMillis(),
-            )
-            return Room.databaseBuilder(app, NkPayBanco::class.java, NOME_ARQUIVO)
-                .addMigrations(*MIGRACOES)
-                .build()
-        }
+        // A criação no Android (com a cópia antes de migrar) fica em androidMain (BancoAndroid.kt).
     }
 }

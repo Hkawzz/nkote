@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "nkote"
 include(":app")
+// v0.10 (ADR 0039): regras, banco e backup compartilhados com o app de PC.
+include(":nucleo")

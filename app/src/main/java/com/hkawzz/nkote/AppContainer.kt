@@ -18,6 +18,7 @@ import com.hkawzz.nkote.dados.CategoriaRepositorio
 import com.hkawzz.nkote.dados.ContaRepositorio
 import com.hkawzz.nkote.dados.MovimentacaoRepositorio
 import com.hkawzz.nkote.dados.NkPayBanco
+import com.hkawzz.nkote.dados.criar
 import com.hkawzz.nkote.dados.Relogio
 import com.hkawzz.nkote.dados.RelogioDoSistema
 import com.hkawzz.nkote.dominio.VisaoFinanceira

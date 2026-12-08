@@ -89,7 +89,7 @@ jobs:
           NKPAY_KEY_ALIAS: ${{ secrets.NKPAY_KEY_ALIAS }}
           NKPAY_KEY_PASSWORD: ${{ secrets.NKPAY_KEY_PASSWORD }}
         run: >
-          ./gradlew testPessoalDebugUnitTest assemblePessoalRelease bundlePlayRelease verificarManifestoPlay --console=plain
+          ./gradlew testPessoalDebugUnitTest :nucleo:jvmTest assemblePessoalRelease bundlePlayRelease verificarManifestoPlay --console=plain
           -PnkpayVersion=${{ steps.versao.outputs.versao }}
 
       - name: Verificar a assinatura e renomear o APK
