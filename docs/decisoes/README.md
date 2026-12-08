@@ -43,3 +43,4 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0037](0037-versoes-e-notificacoes.md) | Versões pessoal e Play, e pré-registros pelas notificações | Aceita |
 | [0038](0038-pacotes-dos-bancos.md) | Pacotes dos apps dos bancos | Aceita |
 | [0039](0039-modulo-nucleo.md) | Módulo compartilhado `:nucleo` (Android + JVM) | Aceita |
+| [0040](0040-copia-para-pc.md) | Cópia para o PC e transporte pela pasta do Drive | Aceita |

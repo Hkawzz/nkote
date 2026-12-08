@@ -30,10 +30,13 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | # | Etapa | O que entrou | Estado |
 |---|---|---|---|
 | [#84](https://github.com/Hkawzz/nkote/pull/84) | A: módulo `:nucleo` | Regras, banco e backup num módulo compartilhado (Android + JVM), com os arquivos movidos e os mesmos pacotes; abertura de `.nkote` na JVM; paridade Android × JVM | ✅ |
+| [#85](https://github.com/Hkawzz/nkote/pull/85) | B: cópia para o PC | Mais → Backup → Computador (só na versão pessoal): ao sair do app, se algo mudou, grava `nkote-pc-….nkote` na subpasta NKote-PC; mantém 3; nunca apaga outro arquivo; "Fazer agora" e a última cópia na tela | ✅ |
 
 **Decisões tomadas sozinho**
 - **Código compartilhado compilado para os dois alvos** (`nucleo/src/compartilhado`): Android e JVM são Java por baixo, então as regras não precisaram ser reescritas. As migrações ficaram só no Android (o PC só abre bancos da versão atual) (ADR 0039).
 - **No PC, o banco é montado só na memória** a partir de uma cópia do `.nkote`; o arquivo do celular nunca é alterado.
+- **A pasta do Drive no celular não pôde ser testada aqui** (sem aparelho nem emulador com o Drive). O caminho é o mesmo do backup automático; a confirmação de criar, listar e apagar está no roteiro da fase 1 (ADR 0040).
+- **A configuração da cópia para o PC fica nas preferências do celular**, fora do banco: o esquema não muda na fase 1.
 - **Testes de domínio passaram para a JVM** (`:nucleo:jvmTest`); os de banco e tela continuam no Robolectric. A paridade usa um banco fictício gerado no Android e aberto na JVM.
 
 **Portões da etapa A:** identityHash do esquema 10 idêntico nos dois alvos (`b030620e…`); 305 testes do app e 13 classes na JVM passando, sem mudar asserções; paridade Android × JVM; APK `pessoal` e AAB `play` compilam; `verificarManifestoPlay` passa; nenhuma mudança visível no celular.

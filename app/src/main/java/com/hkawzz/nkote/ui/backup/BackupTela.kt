@@ -173,6 +173,9 @@ fun BackupTela(aoVoltar: () -> Unit) {
             // v0.8 (V2): backup automático numa pasta escolhida.
             SecaoBackupAutomatico()
 
+            // v0.10 (ADR 0040): cópia para o NKote do computador (só na versão pessoal).
+            com.hkawzz.nkote.versao.RecursosDaVersao.SecaoComputador()
+
             NkCabecalhoSecao("Restaurar")
             NkCard {
                 Column(Modifier.padding(Espaco.l), verticalArrangement = Arrangement.spacedBy(Espaco.xs)) {

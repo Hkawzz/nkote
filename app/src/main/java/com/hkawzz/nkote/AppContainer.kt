@@ -181,6 +181,8 @@ class NkPayAplicacao : Application() {
             registroBackup = RegistroDeBackupNasPreferencias(this),
             avisos = AvisosNasPreferencias(this),
         )
+        // v0.10 (ADR 0040): só na versão pessoal, a cópia para o PC ao ir para segundo plano.
+        com.hkawzz.nkote.versao.RecursosDaVersao.aoIniciarApp(this)
         // Primeira abertura: cria as categorias sugeridas (só age se faltarem).
         // v0.4: categorias que vieram da v0.3 sem ícone recebem a aparência sugerida (auditada).
         escopo.launch {

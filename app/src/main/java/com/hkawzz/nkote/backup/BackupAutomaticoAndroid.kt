@@ -20,9 +20,30 @@ import java.util.concurrent.TimeUnit
 // últimos 7 da série automática, registrar o resultado) fica em BackupAutomaticoServico.
 
 /** Uma pasta escolhida pelo seletor do Android (Drive permitido), pela URI da árvore. */
-class PastaDoSeletor(private val context: Context, uriDaArvore: String) : PastaDeBackup {
+class PastaDoSeletor(
+    private val context: Context,
+    private val uriDaArvore: String,
+    /** v0.10 (ADR 0040): uma subpasta dentro da árvore escolhida; null = a própria pasta escolhida. */
+    documentoId: String? = null,
+) : PastaDeBackup {
     private val arvore = Uri.parse(uriDaArvore)
-    private val pasta = DocumentsContract.buildDocumentUriUsingTree(arvore, DocumentsContract.getTreeDocumentId(arvore))
+    private val pasta = DocumentsContract.buildDocumentUriUsingTree(arvore, documentoId ?: DocumentsContract.getTreeDocumentId(arvore))
+
+    /** v0.10 (ADR 0040): a subpasta [nome] (ex.: NKote-PC), criada se ainda não existir. Nada é apagado. */
+    fun subpasta(nome: String): PastaDoSeletor {
+        val filhos = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, DocumentsContract.getDocumentId(pasta))
+        context.contentResolver.query(
+            filhos, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE),
+            null, null, null,
+        )?.use { c ->
+            while (c.moveToNext()) {
+                if (c.getString(1) == nome && c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) return PastaDoSeletor(context, uriDaArvore, c.getString(0))
+            }
+        }
+        val nova = DocumentsContract.createDocument(context.contentResolver, pasta, DocumentsContract.Document.MIME_TYPE_DIR, nome)
+            ?: error("a pasta não aceitou a subpasta $nome")
+        return PastaDoSeletor(context, uriDaArvore, DocumentsContract.getDocumentId(nova))
+    }
 
     override fun listar(): List<ArquivoDeBackup> {
         val filhos = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, DocumentsContract.getDocumentId(pasta))
