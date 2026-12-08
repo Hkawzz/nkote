@@ -1,6 +1,5 @@
 package com.hkawzz.nkote.dados
 
-import androidx.room.withTransaction
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.serialization.Serializable

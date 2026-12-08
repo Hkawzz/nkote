@@ -21,6 +21,29 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
+## v0.10.0 (em andamento) - NKote para PC, fase 1 (só leitura)
+
+**Objetivo:** um app de computador (Windows) que mostra os mesmos dados do celular, a partir de uma cópia que o celular deixa numa pasta do Google Drive. Fonte: `planejamento/briefing-pc-autonomo.md`. O app de PC fica num repositório privado; aqui ficam só o módulo compartilhado e a cópia para o PC (versão pessoal).
+
+**PRs**
+
+| # | Etapa | O que entrou | Estado |
+|---|---|---|---|
+| [#84](https://github.com/Hkawzz/nkote/pull/84) | A: módulo `:nucleo` | Regras, banco e backup num módulo compartilhado (Android + JVM), com os arquivos movidos e os mesmos pacotes; abertura de `.nkote` na JVM; paridade Android × JVM | ✅ |
+
+**Decisões tomadas sozinho**
+- **Código compartilhado compilado para os dois alvos** (`nucleo/src/compartilhado`): Android e JVM são Java por baixo, então as regras não precisaram ser reescritas. As migrações ficaram só no Android (o PC só abre bancos da versão atual) (ADR 0039).
+- **No PC, o banco é montado só na memória** a partir de uma cópia do `.nkote`; o arquivo do celular nunca é alterado.
+- **Testes de domínio passaram para a JVM** (`:nucleo:jvmTest`); os de banco e tela continuam no Robolectric. A paridade usa um banco fictício gerado no Android e aberto na JVM.
+
+**Portões da etapa A:** identityHash do esquema 10 idêntico nos dois alvos (`b030620e…`); 305 testes do app e 13 classes na JVM passando, sem mudar asserções; paridade Android × JVM; APK `pessoal` e AAB `play` compilam; `verificarManifestoPlay` passa; nenhuma mudança visível no celular.
+
+**Pendências:** o plugin do Room no módulo novo não regrava o JSON do esquema (os arquivos atuais estão intactos e o hash confere); resolver antes do banco 11 (ADR 0039).
+
+**Problemas encontrados:** nenhum teste antigo mudou. Os scripts auxiliares locais (fora do repositório) tinham sumido e foram refeitos.
+
+---
+
 ## v0.9.0 (em validação) - Achados do teste da v0.8
 
 **Objetivo:** os 10 itens do teste da v0.8 feito pelo dono em 24/11/2026 (exceção aprovada à regra "nada novo antes da v1.0"). Fonte: `planejamento/briefing-v0.9-autonomo.md`.

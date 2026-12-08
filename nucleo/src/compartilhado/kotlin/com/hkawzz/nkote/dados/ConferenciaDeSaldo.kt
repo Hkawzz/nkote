@@ -1,6 +1,5 @@
 package com.hkawzz.nkote.dados
 
-import androidx.room.withTransaction
 import com.hkawzz.nkote.dominio.Dinheiro
 import com.hkawzz.nkote.dominio.Saldos
 

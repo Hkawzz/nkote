@@ -1,6 +1,5 @@
 package com.hkawzz.nkote.dados
 
-import androidx.room.withTransaction
 import com.hkawzz.nkote.dominio.AparenciaSugerida
 import com.hkawzz.nkote.dominio.CategoriasDoSistema
 import com.hkawzz.nkote.dominio.Dinheiro

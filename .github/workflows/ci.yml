@@ -35,7 +35,7 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" > /dev/null
 
       - name: Testes (domínio, banco e interface) + capturas de tela
-        run: ./gradlew testPessoalDebugUnitTest -Proborazzi.test.record=true --console=plain
+        run: ./gradlew testPessoalDebugUnitTest :nucleo:jvmTest -Proborazzi.test.record=true --console=plain
 
       - name: Guardar as capturas de tela
         if: always()
