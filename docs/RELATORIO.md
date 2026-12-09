@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.10.0 | 08/12/2026 | Módulo compartilhado com o PC e cópia para o PC na pasta do Drive (versão pessoal); app de PC 0.1.0 só leitura, no repositório privado | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.0) |
 | v0.9.0 | 29/11/2026 | Os 10 itens do teste da v0.8: atrasos, caixinhas com partes, filtros, Início, excedente em parcelas antigas e pré-registros pelas notificações (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.9.0) |
 | v0.8.1 | 24/11/2026 | Logo novo (opção 3A): ícone adaptável, selo DEBUG no app de teste e assinatura no Sobre | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.1) |
 | v0.8.0 | 24/11/2026 | NKote: saldo sem cheque especial, caixinhas, Início completa, backup automático e AAB (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.0) |
@@ -21,7 +22,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
-## v0.10.0 (em andamento) - NKote para PC, fase 1 (só leitura)
+## v0.10.0 (em validação) - NKote para PC, fase 1 (só leitura)
 
 **Objetivo:** um app de computador (Windows) que mostra os mesmos dados do celular, a partir de uma cópia que o celular deixa numa pasta do Google Drive. Fonte: `planejamento/briefing-pc-autonomo.md`. O app de PC fica num repositório privado; aqui ficam só o módulo compartilhado e a cópia para o PC (versão pessoal).
 
@@ -32,6 +33,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | [#84](https://github.com/Hkawzz/nkote/pull/84) | A: módulo `:nucleo` | Regras, banco e backup num módulo compartilhado (Android + JVM), com os arquivos movidos e os mesmos pacotes; abertura de `.nkote` na JVM; paridade Android × JVM | ✅ |
 | [#85](https://github.com/Hkawzz/nkote/pull/85) | B: cópia para o PC | Mais → Backup → Computador (só na versão pessoal): ao sair do app, se algo mudou, grava `nkote-pc-….nkote` na subpasta NKote-PC; mantém 3; nunca apaga outro arquivo; "Fazer agora" e a última cópia na tela | ✅ |
 
+| [#86](https://github.com/Hkawzz/nkote/pull/86) | Versão | CHANGELOG, README e tag `v0.10.0` (o banco continua na versão 10) | ✅ |
 **Decisões tomadas sozinho**
 - **Código compartilhado compilado para os dois alvos** (`nucleo/src/compartilhado`): Android e JVM são Java por baixo, então as regras não precisaram ser reescritas. As migrações ficaram só no Android (o PC só abre bancos da versão atual) (ADR 0039).
 - **No PC, o banco é montado só na memória** a partir de uma cópia do `.nkote`; o arquivo do celular nunca é alterado.
@@ -41,7 +43,11 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 **Portões da etapa A:** identityHash do esquema 10 idêntico nos dois alvos (`b030620e…`); 305 testes do app e 13 classes na JVM passando, sem mudar asserções; paridade Android × JVM; APK `pessoal` e AAB `play` compilam; `verificarManifestoPlay` passa; nenhuma mudança visível no celular.
 
-**Pendências:** o plugin do Room no módulo novo não regrava o JSON do esquema (os arquivos atuais estão intactos e o hash confere); resolver antes do banco 11 (ADR 0039).
+**Etapa C (repositório privado `nkote-pc`, versão 0.1.0):** o app de PC (Compose Multiplatform para desktop) usa o `:nucleo` por build composta, sem copiar código. Lê a pasta NKote-PC: abre o `nkote-pc-…` mais novo e válido, ignora com aviso o incompleto, corrompido ou de outra versão, nunca escreve na origem e guarda uma cópia no PC para abrir sem internet. Telas: Início, Movimentações (filtros e CSV), Contas, Cartões, A pagar, Empréstimos, Caixinhas, Análises e Registro. Faixa fixa "Dados do celular de hoje, HH:MM · somente leitura". Pacote `.exe` em `Documents\nkote-pc-app`, com atalhos. Testes: leitura da pasta, mesmos números do núcleo, capturas com dados fictícios. Roteiro: `docs/roteiro-pc-fase1.md` (repositório privado).
+
+**Fase 1 parada no portão:** o dono usa e aprova antes da fase 2 (lançar no PC).
+
+**Pendências:** o plugin do Room no módulo novo não regrava o JSON do esquema (os arquivos atuais estão intactos e o hash confere); resolver antes do banco 11 (ADR 0039). A pasta do Drive no celular precisa ser confirmada no roteiro (ADR 0040).
 
 **Problemas encontrados:** nenhum teste antigo mudou. Os scripts auxiliares locais (fora do repositório) tinham sumido e foram refeitos.
 
