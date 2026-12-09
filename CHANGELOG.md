@@ -4,6 +4,19 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.10.0] - 2026-12-08
+
+> ⚠️ **Antes de atualizar, gere um backup em Mais → Backup e guarde o arquivo fora do celular.**
+> O banco de dados **não muda** nesta versão (continua na versão 10). Ela instala por cima do NKote (mesma assinatura).
+
+Preparação para o **NKote no computador** (fase 1: só leitura).
+
+### Adicionado
+- **Só no APK (versão pessoal):** Mais → Backup → **Computador**: "Deixar uma cópia para o PC". Ao sair do app, se algo mudou, o celular grava uma cópia na subpasta **NKote-PC** da pasta escolhida (pode ser a do backup automático, no Google Drive). Ficam só as 3 mais recentes; nenhum outro arquivo da pasta é apagado. Mostra a última cópia e tem "Fazer agora". O NKote do computador lê essa pasta e só mostra os dados (lançar continua sendo no celular).
+
+### Mudado
+- Por dentro: as regras, o banco e o backup foram para um módulo compartilhado com o app de computador. **Nada muda no uso do celular**; os números são os mesmos (há um teste que confere isso).
+
 ## [0.9.0] - 2026-11-29
 
 > ⚠️ **Antes de atualizar, gere um backup em Mais → Backup e guarde o arquivo fora do celular.**
