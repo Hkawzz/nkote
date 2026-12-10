@@ -4,6 +4,15 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.10.1] - 2026-12-10
+
+A versão do GitHub não lê notificações.
+
+### Alterado
+- O APK das Releases passa a ser a versão **play**: sem leitura de notificações e sem as funções do computador (o Play Protect bloqueava o APK anterior). Nome do arquivo: `NKote-vX.Y.Z.apk`. Instala por cima (mesma assinatura); o banco continua na versão 10.
+- A versão pessoal (notificações e PC) deixa de ser publicada: fica só no computador do dono.
+- Conferência nova no CI: a versão play não pode conter as classes da cópia para o PC nem do leitor de notificações.
+
 ## [0.10.0] - 2026-12-08
 
 > ⚠️ **Antes de atualizar, gere um backup em Mais → Backup e guarde o arquivo fora do celular.**

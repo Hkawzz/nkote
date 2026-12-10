@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.10.1 | 10/12/2026 | O APK do GitHub passa a ser a versão play (sem notificações nem PC), por causa do bloqueio do Play Protect | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.1) |
 | v0.10.0 | 08/12/2026 | Módulo compartilhado com o PC e cópia para o PC na pasta do Drive (versão pessoal); app de PC 0.1.0 só leitura, no repositório privado | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.0) |
 | v0.9.0 | 29/11/2026 | Os 10 itens do teste da v0.8: atrasos, caixinhas com partes, filtros, Início, excedente em parcelas antigas e pré-registros pelas notificações (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.9.0) |
 | v0.8.1 | 24/11/2026 | Logo novo (opção 3A): ícone adaptável, selo DEBUG no app de teste e assinatura no Sobre | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.1) |
@@ -19,6 +20,14 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | v0.1.1 | 22/11/2026 | Valor estilo app de banco, transições e saldo por conta na Início | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.1) |
 | v0.1.0 | 22/11/2026 | Primeira versão de uso real: contas, categorias, movimentações, Início e auditoria | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.0) |
 | v0.0.1 | 21/11/2026 | Esqueleto instalável para validar o caminho até o celular | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.0.1) |
+
+---
+
+## v0.10.1 - As três versões do APK
+
+**Por quê:** um amigo baixou o APK do GitHub e o Play Protect bloqueou ("pode pedir acesso a dados sensíveis"). O APK publicado era o `pessoal`, com leitura de notificações; isso nunca devia ter ido para o GitHub.
+
+**O que mudou:** a Release passa a anexar o APK `play` (`NKote-vX.Y.Z.apk`) e o AAB `play`; o `pessoal` não é mais montado nem publicado e vive só em `Documents\nkote-apk-pessoal` no PC do dono. A cópia para o PC já era só do `pessoal`; só um texto da ajuda do backup que citava "computador" foi neutralizado. Conferência nova `verificarClassesPlay` no CI. Decisão: [ADR 0041](decisoes/0041-tres-versoes-do-apk.md). Releases v0.9.0 e v0.10.0: APK pessoal removido (ver relato).
 
 ---
 

@@ -166,3 +166,20 @@ val verificarManifestoPlay by tasks.registering {
         println("Manifesto da versão play conferido (${manifestos.size} arquivo(s)): sem leitura de notificações.")
     }
 }
+
+// v0.10.1 (ADR 0041): a versão play (a do GitHub e a da Play) não pode ter as telas nem o trabalho
+// da cópia para o PC, nem o leitor de notificações. Confere as classes compiladas do app.
+val verificarClassesPlay by tasks.registering {
+    group = "verification"
+    description = "Confere que a versão play não contém as classes da cópia para o PC nem do leitor de notificações."
+    dependsOn("compilePlayDebugKotlin")
+    val pasta = layout.buildDirectory.dir("intermediates/built_in_kotlinc/playDebug/compilePlayDebugKotlin/classes")
+    doLast {
+        val classes = pasta.get().asFile.walkTopDown().filter { it.extension == "class" }.toList()
+        check(classes.isNotEmpty()) { "Classes compiladas da versão play não encontradas." }
+        val proibidas = listOf("CopiaParaPc", "LeitorDeNotificacoes", "RecursosDaVersaoKt", "NotificacoesBancosTela", "PreRegistro")
+        val achadas = classes.filter { c -> proibidas.any { c.name.contains(it) } }
+        check(achadas.isEmpty()) { "A versão play contém classes só da pessoal: ${achadas.map { it.name }}" }
+        println("Classes da versão play conferidas (${classes.size}): sem cópia para o PC nem leitor de notificações.")
+    }
+}
