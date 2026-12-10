@@ -45,3 +45,4 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0039](0039-modulo-nucleo.md) | Módulo compartilhado `:nucleo` (Android + JVM) | Aceita |
 | [0040](0040-copia-para-pc.md) | Cópia para o PC e transporte pela pasta do Drive | Aceita |
 | [0041](0041-tres-versoes-do-apk.md) | As três versões do APK (play, GitHub, pessoal) | Aceita |
+| [0042](0042-pre-requisitos-da-sincronizacao.md) | Pré-requisitos da sincronização com o PC (esquema, auditoria, banco do PC) | Aceita |

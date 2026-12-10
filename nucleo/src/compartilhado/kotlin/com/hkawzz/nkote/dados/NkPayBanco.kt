@@ -58,6 +58,8 @@ abstract class NkPayBanco : RoomDatabase() {
     abstract fun preRegistroDao(): PreRegistroDao
     abstract fun configuracaoNotificacoesDao(): ConfiguracaoNotificacoesDao
     abstract fun naoReconhecidaDao(): NaoReconhecidaDao
+    /** v0.11 (ADR 0042): leitura e gravação genéricas das tabelas sincronizadas. */
+    abstract fun sincronizacaoDao(): SincronizacaoDao
 
     companion object {
         /** Versão do esquema. Também vai no manifesto de cada backup. */
