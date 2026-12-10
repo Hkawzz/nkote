@@ -33,6 +33,8 @@ import androidx.room.RoomDatabase
         ParteCaixinhaEntidade::class,
         // Versão 10 (v0.9): pré-registros das notificações dos bancos (vazias na versão play).
         PreRegistroEntidade::class, ConfiguracaoNotificacoesEntidade::class, BancoNotificacoesEntidade::class, NotificacaoNaoReconhecidaEntidade::class,
+        // Versão 11 (v0.11): sincronização com o PC; auditoria ganha origemDispositivoId (ADR 0043).
+        SincronizacaoEntidade::class, SincDispositivoEntidade::class,
     ],
     version = NkPayBanco.VERSAO,
     exportSchema = true,
@@ -58,10 +60,13 @@ abstract class NkPayBanco : RoomDatabase() {
     abstract fun preRegistroDao(): PreRegistroDao
     abstract fun configuracaoNotificacoesDao(): ConfiguracaoNotificacoesDao
     abstract fun naoReconhecidaDao(): NaoReconhecidaDao
+    /** v0.11 (ADR 0042): leitura e gravação genéricas das tabelas sincronizadas. */
+    abstract fun sincronizacaoDao(): SincronizacaoDao
+    abstract fun estadoDaSincronizacaoDao(): EstadoDaSincronizacaoDao
 
     companion object {
         /** Versão do esquema. Também vai no manifesto de cada backup. */
-        const val VERSAO = 10
+        const val VERSAO = 11
         const val NOME_ARQUIVO = "nk-pay.db"
         // A criação no Android (com a cópia antes de migrar) fica em androidMain (BancoAndroid.kt).
     }

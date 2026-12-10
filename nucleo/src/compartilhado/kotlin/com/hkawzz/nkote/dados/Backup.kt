@@ -284,6 +284,10 @@ class BackupServico(
             dao.apagarContas()
             dao.apagarCategorias()
             dao.apagarAuditoria()
+            // v0.11 (ADR 0043): restaurar troca o histórico inteiro, então a sincronização com o
+            // PC é desligada (religar cria uma base nova). A configuração dela não vai no backup.
+            dao.apagarSincronizacao()
+            dao.apagarSincDispositivos()
             // ...e insere de "dentro para fora".
             dao.inserirContas(d.contas)
             dao.inserirCategorias(d.categorias)

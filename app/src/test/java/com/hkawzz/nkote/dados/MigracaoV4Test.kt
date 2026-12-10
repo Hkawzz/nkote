@@ -115,7 +115,7 @@ class MigracaoV4Test {
             val db = banco.openHelper.writableDatabase
             assertEquals(NkPayBanco.VERSAO, db.version) // v0.6: o caminho 3 → 4 → 5 termina na versão atual (ADR 0024)
             // v0.6: a compra ganhou valorOriginalCentavos no fim, que precisa nascer vazia.
-            for (t in tabelasV3) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|valorOriginalCentavos=NULL") })
+            for (t in tabelasV3) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|valorOriginalCentavos=NULL").removeSuffix("|origemDispositivoId=NULL") })
             db.query("SELECT COUNT(*) FROM obrigacao WHERE emprestimoId IS NOT NULL").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             db.query("SELECT COUNT(*) FROM emprestimo").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             val o = esquema(4).getValue("entities").jsonArray.map { it.jsonObject }.first { it.getValue("tableName").jsonPrimitive.content == "emprestimo" }

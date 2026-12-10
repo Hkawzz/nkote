@@ -250,7 +250,28 @@ val MIGRACAO_9_10 = object : Migration(9, 10) {
     }
 }
 
-val MIGRACOES = arrayOf(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9, MIGRACAO_9_10)
+/**
+ * 10 → 11 (v0.11, ADR 0043): sincronização com o PC. A auditoria ganha a coluna
+ * `origemDispositivoId` (vazia em todas as linhas que já existem: foram feitas neste aparelho) e
+ * nascem duas tabelas vazias com o estado da sincronização deste aparelho. Nenhum dado muda.
+ * SQL copiado do esquema 11 exportado pelo Room.
+ */
+val MIGRACAO_10_11 = object : Migration(10, 11) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `auditoria` ADD COLUMN `origemDispositivoId` TEXT")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sincronizacao` (`id` TEXT NOT NULL, `dispositivoId` TEXT NOT NULL, `baseId` TEXT NOT NULL, `ligadaEm` INTEGER NOT NULL, " +
+                "`ultimoSeqEnviado` INTEGER NOT NULL, `ultimaPosicaoEnviada` INTEGER NOT NULL, `lotePendente` TEXT, `ultimaSincronizacaoEm` INTEGER, " +
+                "`ultimoResultado` TEXT, `ultimaMensagem` TEXT, `avisos` TEXT, `atualizadoEm` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `sinc_dispositivo` (`dispositivoId` TEXT NOT NULL, `ultimoSeqAplicado` INTEGER NOT NULL, " +
+                "`atualizadoEm` INTEGER NOT NULL, PRIMARY KEY(`dispositivoId`))",
+        )
+    }
+}
+
+val MIGRACOES = arrayOf(MIGRACAO_1_2, MIGRACAO_2_3, MIGRACAO_3_4, MIGRACAO_4_5, MIGRACAO_5_6, MIGRACAO_6_7, MIGRACAO_7_8, MIGRACAO_8_9, MIGRACAO_9_10, MIGRACAO_10_11)
 
 /**
  * Rede de segurança: ANTES de o Room migrar, copia o arquivo do banco (e os arquivos

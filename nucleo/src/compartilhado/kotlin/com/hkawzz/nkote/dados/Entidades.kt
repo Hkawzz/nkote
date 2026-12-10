@@ -120,4 +120,9 @@ data class AuditoriaEntidade(
     val antes: String?,
     /** JSON do registro depois da alteração. */
     val depois: String?,
+    /**
+     * v0.11 (banco 11, ADR 0043): o aparelho de onde a alteração veio pela sincronização.
+     * Vazio = feita neste aparelho (só essas vão nos lotes enviados).
+     */
+    val origemDispositivoId: String? = null,
 )

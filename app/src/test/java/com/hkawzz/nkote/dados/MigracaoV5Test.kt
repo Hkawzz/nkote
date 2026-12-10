@@ -108,7 +108,7 @@ class MigracaoV5Test {
         try {
             val db = banco.openHelper.writableDatabase
             assertEquals(NkPayBanco.VERSAO, db.version) // v0.7: o caminho 4 → 5 → 6 termina na versão atual (ADR 0028)
-            for (t in tabelasV4) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)))
+            for (t in tabelasV4) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|origemDispositivoId=NULL") })
             db.query("SELECT COUNT(*) FROM compra WHERE valorOriginalCentavos IS NOT NULL").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             db.query("SELECT COUNT(*) FROM pendencia_levada").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             // A compra antiga continua sem juros: original = total.

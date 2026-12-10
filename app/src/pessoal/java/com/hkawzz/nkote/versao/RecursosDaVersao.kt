@@ -96,12 +96,12 @@ object RecursosDaVersao {
         }
     }
 
-    /** v0.10 (ADR 0040): Mais → Backup → "Computador" (cópia para o PC). */
+    /** v0.11 (ADR 0043): Mais → Backup → "Sincronizar com o PC" (substitui a cópia para o PC da v0.10). */
     @Composable
-    fun SecaoComputador() = SecaoComputadorPessoal()
+    fun SecaoComputador() = SecaoSincronizacaoPessoal()
 
-    /** v0.10 (ADR 0040): faz a cópia para o PC quando o app vai para segundo plano. */
-    fun aoIniciarApp(app: android.app.Application) = CopiaParaPc.observarSegundoPlano(app)
+    /** v0.11 (ADR 0043): sincroniza ao abrir, ao ir para segundo plano e a cada 15 min. */
+    fun aoIniciarApp(app: android.app.Application) = SincronizacaoPessoal.iniciar(app)
 
     fun registrarRotas(construtor: NavGraphBuilder, nav: NavHostController) = with(construtor) {
         composable(ROTA_SINO) { PreRegistrosTela(aoVoltar = { nav.popBackStack() }, aoEditar = { nav.navigate("pre-registro/$it") }) }

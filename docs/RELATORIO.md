@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.11.0 | 10/12/2026 | Banco 11 e sincronização entre o celular e o PC pela pasta do Drive (versão pessoal); app de PC 0.2.0 lança, paga e edita | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.0) |
 | v0.10.1 | 10/12/2026 | O APK do GitHub passa a ser a versão play (sem notificações nem PC), por causa do bloqueio do Play Protect | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.1) |
 | v0.10.0 | 08/12/2026 | Módulo compartilhado com o PC e cópia para o PC na pasta do Drive (versão pessoal); app de PC 0.1.0 só leitura, no repositório privado | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.0) |
 | v0.9.0 | 29/11/2026 | Os 10 itens do teste da v0.8: atrasos, caixinhas com partes, filtros, Início, excedente em parcelas antigas e pré-registros pelas notificações (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.9.0) |
@@ -20,6 +21,54 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | v0.1.1 | 22/11/2026 | Valor estilo app de banco, transições e saldo por conta na Início | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.1) |
 | v0.1.0 | 22/11/2026 | Primeira versão de uso real: contas, categorias, movimentações, Início e auditoria | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.0) |
 | v0.0.1 | 21/11/2026 | Esqueleto instalável para validar o caminho até o celular | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.0.1) |
+
+---
+
+## v0.11.0 (em validação) - NKote para PC, fase 2: sincronização
+
+**Objetivo:** o PC deixa de só ler. Ele lança, paga e edita, e o celular e o PC ficam com os mesmos dados, trocando as alterações por uma pasta do Google Drive, sem servidor nem login. Fonte: o briefing da fase 2 (seção 5 do briefing do PC). O app de PC fica no repositório privado; aqui ficam o banco 11, o motor de sincronização (no `:nucleo`) e a tela do celular (só na versão pessoal).
+
+**Antes (no mesmo dia):** app de PC 0.1.3, com voltar e avançar pelos botões laterais do mouse e por Alt+←/→, e confirmação ao fechar ("Fechar o NKote?", Enter fecha, Esc cancela).
+
+**Pré-requisitos ([#88](https://github.com/Hkawzz/nkote/pull/88), [ADR 0042](decisoes/0042-pre-requisitos-da-sincronizacao.md))**
+- **O "esquema que não regravava" não era defeito:** o Room não reescreve um JSON idêntico. Gerado de novo, o `10.json` saiu igual byte a byte (mesmo identityHash). O `11.json` foi gerado sozinho.
+- **Toda escrita nas 14 tabelas passa pela auditoria:** um teste reconstrói o banco inteiro só pelo registro de alterações e ele fica idêntico.
+- **Banco próprio do PC** em `%LOCALAPPDATA%\NKote`, criado só a partir da base do celular.
+- **Teste de transporte PC → celular:** um arquivo criado pelo PC na pasta do Drive apareceu no seletor do Android e pôde ser lido. Passou.
+
+**Sincronização ([ADR 0043](decisoes/0043-sincronizacao-celular-pc.md))**
+- Pasta `NKote-Sync` com `base/` e `lotes/<aparelho>/`. Cada aparelho só grava os seus arquivos, então o Drive nunca cria cópias em conflito.
+- Os lotes saem do registro de alterações. Vence a alteração mais recente; no empate, o aparelho de nome maior. Nada é apagado.
+- Um lote incompleto fica para a próxima vez. Um lote de versão mais nova pausa a sincronização sem descartar nada. Um saldo que fica negativo vira aviso.
+- O banco é copiado antes de aplicar lotes (mantém 5). Restaurar um backup desliga a sincronização.
+- **Celular (pessoal):** Mais → Backup → **Sincronizar com o PC** (substitui "Computador"; os `nkote-pc` antigos ficam). Para ligar, o app faz um backup na hora. Sincroniza ao abrir, ao sair do app e a cada 15 minutos, e tem "Sincronizar agora" e "Última sincronização". **Testar pasta** só lê a pasta escolhida, pela permissão já salva e sem abrir o seletor, e mostra quantos arquivos há e qual é o mais novo, com a hora. Serve para conferir a pasta antes de ligar.
+- **Versão do GitHub (play):** recebe só a migração. Não tem nenhuma tela, tarefa nem serviço de sincronização (`verificarClassesPlay`).
+
+**App de PC 0.2.0 (repositório privado)**
+- **Começar:** quando o celular liga a sincronização, aparece "Começar a sincronizar", que importa a base para o banco do PC.
+- **Formulários:** "+" no topo e Ctrl+N abrem o formulário no painel da direita, com os mesmos campos e validações do celular; Enter salva, Esc cancela.
+- **O que o PC faz:**
+  - entrada, despesa e transferência (editar, excluir, desfazer);
+  - pagar conta, fatura e parcela de crediário;
+  - guardar e retirar de caixinha;
+  - compra no cartão e no crediário, parcelada e com juros.
+- **Selo:** "Sincronizado · 19:40". Fica amarelo em "Pausado: atualize o NKote do PC" e "Sem sincronizar há mais de 24 h".
+- **Quando sincroniza:** ao abrir, a cada minuto e ao fechar ("Sincronizando…", fecha sozinho em 10 s).
+- **Arquivos da v0.10:** o PC sem sincronização continua abrindo os `nkote-pc` da v0.10 em modo leitura.
+
+**Decisões tomadas sozinho**
+- O "desfazer" do PC vale para a última ação. Excluir uma movimentação tem um "desfazer exclusão" novo no `:nucleo`, auditado.
+- Ajuste de saldo, empréstimos, cadastros e compra anterior ao app continuam só no celular.
+- O relógio que nunca volta vale para o app todo (também na versão play). Ele não muda nenhum número.
+- Se o celular começar uma base nova, o PC avisa. Ele só recomeça se o dono pedir, e o banco antigo é renomeado, não apagado.
+
+**Portões:**
+- 322 testes do app e da JVM passam: migrações 1 → 11, backup v10/v11 e paridade.
+- A play compila com o banco 11 e passa nas conferências de manifesto e de classes.
+- O teste ponta a ponta (celular e PC fictícios lançando pela pasta) termina com os mesmos números.
+- Os portões da seção 5.6 passam: convergência em qualquer ordem e com repetição, lote repetido, lote truncado, reconstrução pela auditoria, aviso de saldo negativo e pausa por versão mais nova.
+
+**Pendente:** o roteiro com o celular de verdade (`docs/roteiro-pc-fase2.md`), feito pelo dono.
 
 ---
 

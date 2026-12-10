@@ -134,6 +134,8 @@ interface BackupDao {
     @Query("DELETE FROM conta") suspend fun apagarContas()
     @Query("DELETE FROM categoria") suspend fun apagarCategorias()
     @Query("DELETE FROM auditoria") suspend fun apagarAuditoria()
+    @Query("DELETE FROM sincronizacao") suspend fun apagarSincronizacao()
+    @Query("DELETE FROM sinc_dispositivo") suspend fun apagarSincDispositivos()
 
     @Insert suspend fun inserirContas(lista: List<ContaEntidade>)
     @Insert suspend fun inserirCategorias(lista: List<CategoriaEntidade>)
