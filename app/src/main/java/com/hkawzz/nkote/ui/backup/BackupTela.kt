@@ -156,7 +156,7 @@ fun BackupTela(aoVoltar: () -> Unit) {
                         color = if (u == null) RosaDespesa else MaterialTheme.colorScheme.onSurface,
                     )
                     Text(
-                        "Os dados ficam só neste celular. Se ele for perdido ou resetado, só um backup salvo fora dele (Google Drive, computador) recupera tudo.",
+                        "Os dados ficam só neste celular. Se ele for perdido ou resetado, só um backup salvo fora dele (Google Drive, por exemplo) recupera tudo.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

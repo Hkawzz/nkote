@@ -53,7 +53,7 @@ jobs:
 
       # v0.9 (ADR 0037): a versão da Play nunca pode ler notificações.
       - name: Conferir o manifesto da versão play
-        run: ./gradlew verificarManifestoPlay --console=plain
+        run: ./gradlew verificarManifestoPlay verificarClassesPlay --console=plain
 
       - name: Guardar relatório dos testes se algo falhar
         if: failure()
