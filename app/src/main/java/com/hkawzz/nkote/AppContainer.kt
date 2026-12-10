@@ -177,6 +177,8 @@ class NkPayAplicacao : Application() {
         super.onCreate()
         container = AppContainer(
             banco = NkPayBanco.criar(this),
+            // v0.11 (ADR 0043): o relógio nunca volta (max(agora, maior atualizadoEm visto + 1)).
+            relogio = com.hkawzz.nkote.dados.RelogioDaSincronizacao(RelogioDoSistema),
             pastaCopias = File(filesDir, "copias-de-seguranca"),
             registroBackup = RegistroDeBackupNasPreferencias(this),
             avisos = AvisosNasPreferencias(this),
@@ -186,6 +188,7 @@ class NkPayAplicacao : Application() {
         // Primeira abertura: cria as categorias sugeridas (só age se faltarem).
         // v0.4: categorias que vieram da v0.3 sem ícone recebem a aparência sugerida (auditada).
         escopo.launch {
+            (container.relogio as com.hkawzz.nkote.dados.RelogioDaSincronizacao).viu(container.banco.sincronizacaoDao().maiorAtualizadoEm() ?: 0)
             container.categorias.garantirCategoriasIniciais()
             container.categorias.aplicarAparenciaSugerida()
             container.categorias.garantirJurosRecebidos() // v0.5

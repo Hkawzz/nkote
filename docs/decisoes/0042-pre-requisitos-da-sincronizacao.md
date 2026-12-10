@@ -18,3 +18,5 @@ A ADR 0039 registrou que o plugin do Room não regravava o JSON do esquema em `a
 
 ## 4. Teste de transporte (PC → celular)
 Na fase 1 só o sentido celular → PC foi provado. Antes de escrever a sincronização, falta provar que **um arquivo criado pelo PC na pasta do Drive aparece no seletor do Android e pode ser lido**. Não há celular nem emulador com o Google Drive neste ambiente (entrar na conta Google é com o dono), então o teste é feito pelo dono; o resultado fica registrado aqui antes de a sincronização começar.
+
+**Resultado (10/12/2026): passou.** O PC criou um arquivo de texto de 110 bytes na pasta NKote-PC do Google Drive para computador. Cerca de 15 minutos depois, o seletor de arquivos do Android (Drive, na pasta NKote-PC) mostrava o arquivo com o tamanho e a hora certos, e a miniatura exibia o conteúdo, então o celular conseguiu ler. O transporte pela pasta do Drive vale nos dois sentidos; não é preciso a API do Drive. Atraso observado: de alguns minutos, conforme o Drive do celular atualiza. Por isso a sincronização tolera arquivos que chegam depois (lotes em sequência, temporários `.tmp` ignorados, arquivo incompleto lido de novo na próxima vez).

@@ -18,6 +18,9 @@ import java.io.File
 object AberturaDeBackup {
     class Recusado(mensagem: String) : Exception(mensagem)
 
+    /** O banco mais antigo que o PC abre (o da v0.10). */
+    const val VERSAO_MINIMA = 10
+
     /** Um banco JVM vazio, só na memória (também usado pelos testes de regra na JVM). */
     fun bancoEmMemoria(): NkPayBanco =
         Room.inMemoryDatabaseBuilder<NkPayBanco>().setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
@@ -82,7 +85,8 @@ object AberturaDeBackup {
                 val msg = e.message.orEmpty()
                 throw Recusado(if (msg.contains("mais nova")) "Este arquivo é de um NKote mais novo. Atualize o NKote do PC." else msg)
             }
-            if (lido.manifesto.versaoBanco < NkPayBanco.VERSAO) {
+            // v0.11: o banco 10 (v0.10) ainda abre: de 10 para 11 só a auditoria ganha a origem (vazia).
+            if (lido.manifesto.versaoBanco < VERSAO_MINIMA) {
                 throw Recusado("Este arquivo é de um NKote mais antigo (banco ${lido.manifesto.versaoBanco}). Atualize o NKote do celular.")
             }
             servico.restaurar(lido)

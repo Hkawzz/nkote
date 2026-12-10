@@ -1,0 +1,341 @@
+package com.hkawzz.nkote.versao
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.provider.DocumentsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.work.CoroutineWorker
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.ExistingWorkPolicy
+import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
+import androidx.work.WorkerParameters
+import com.hkawzz.nkote.NkPayAplicacao
+import com.hkawzz.nkote.dados.CopiasAntesDeSincronizar
+import com.hkawzz.nkote.dados.PastaDeSincronizacao
+import com.hkawzz.nkote.dados.Sincronizador
+import com.hkawzz.nkote.dominio.Dinheiro
+import com.hkawzz.nkote.ui.Formatos
+import com.hkawzz.nkote.ui.LocalContainer
+import com.hkawzz.nkote.ui.componentes.NkBotaoPrimario
+import com.hkawzz.nkote.ui.componentes.NkBotaoSecundario
+import com.hkawzz.nkote.ui.componentes.NkCabecalhoSecao
+import com.hkawzz.nkote.ui.componentes.NkCard
+import com.hkawzz.nkote.ui.theme.Espaco
+import com.hkawzz.nkote.ui.theme.RosaDespesa
+import com.hkawzz.nkote.ui.theme.VerdeEntrada
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+// v0.11 (fase 2 do PC, ADR 0043), só na versão pessoal: sincronização com o NKote do PC por uma
+// subpasta NKote-Sync da pasta escolhida (Google Drive). A regra está no Sincronizador (:nucleo).
+// Substitui a cópia para o PC da v0.10: os nkote-pc-* que já existem ficam; nenhum novo é criado.
+
+private val Amarelo = Color(0xFFFACC15)
+
+/** Para desligar sem depender da pasta (ela pode ter sumido). */
+private object PastaVazia : PastaDeSincronizacao {
+    override suspend fun listar(caminho: String) = emptyList<String>()
+    override suspend fun ler(caminho: String): ByteArray? = null
+    override suspend fun gravar(caminho: String, bytes: ByteArray) = error("sem pasta")
+}
+
+/** A subpasta NKote-Sync dentro da árvore escolhida pelo seletor do Android. Caminhos com "/". */
+class PastaDaSincronizacaoAndroid(context: Context, uriDaArvore: String) : PastaDeSincronizacao {
+    private val cr = context.contentResolver
+    private val arvore = Uri.parse(uriDaArvore)
+
+    private data class Doc(val id: String, val nome: String, val pasta: Boolean)
+
+    private fun filhos(paiId: String): List<Doc> {
+        val uri = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, paiId)
+        val l = mutableListOf<Doc>()
+        cr.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null)?.use { c ->
+            while (c.moveToNext()) l += Doc(c.getString(0), c.getString(1) ?: "", c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR)
+        }
+        return l
+    }
+
+    private fun docUri(id: String) = DocumentsContract.buildDocumentUriUsingTree(arvore, id)
+
+    /** O id da pasta do caminho (a partir de NKote-Sync); null se não existe e [criar] é falso. */
+    private fun pasta(partes: List<String>, criar: Boolean): String? {
+        var atual = DocumentsContract.getTreeDocumentId(arvore)
+        for (nome in listOf(RAIZ) + partes) {
+            val achado = filhos(atual).firstOrNull { it.pasta && it.nome == nome }?.id
+            atual = achado ?: if (!criar) return null else {
+                DocumentsContract.createDocument(cr, docUri(atual), DocumentsContract.Document.MIME_TYPE_DIR, nome)
+                    ?.let { DocumentsContract.getDocumentId(it) } ?: error("a pasta não aceitou a subpasta $nome")
+            }
+        }
+        return atual
+    }
+
+    private fun partes(caminho: String) = caminho.split('/').filter { it.isNotEmpty() }
+
+    override suspend fun listar(caminho: String): List<String> = withContext(Dispatchers.IO) {
+        val id = pasta(partes(caminho), criar = false) ?: return@withContext emptyList()
+        filhos(id).map { it.nome }.filterNot { it.endsWith(".tmp") }.distinct().sorted()
+    }
+
+    override suspend fun ler(caminho: String): ByteArray? = withContext(Dispatchers.IO) {
+        val p = partes(caminho)
+        val id = pasta(p.dropLast(1), criar = false) ?: return@withContext null
+        val doc = filhos(id).firstOrNull { !it.pasta && it.nome == p.last() } ?: return@withContext null
+        cr.openInputStream(docUri(doc.id))?.use { it.readBytes() }
+    }
+
+    override suspend fun gravar(caminho: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
+        val p = partes(caminho)
+        val paiId = pasta(p.dropLast(1), criar = true)!!
+        val nome = p.last()
+        val existente = filhos(paiId).firstOrNull { !it.pasta && it.nome == nome }
+        if (existente != null) {
+            // Só acontece ao regravar o MESMO lote pendente (conteúdo idêntico).
+            cr.openOutputStream(docUri(existente.id), "wt")?.use { it.write(bytes) } ?: error("não foi possível regravar $nome")
+            return@withContext
+        }
+        val tmp = DocumentsContract.createDocument(cr, docUri(paiId), "application/octet-stream", "$nome.tmp") ?: error("a pasta não aceitou um arquivo novo")
+        cr.openOutputStream(tmp)?.use { it.write(bytes) } ?: error("não foi possível gravar $nome")
+        val renomeado = runCatching { DocumentsContract.renameDocument(cr, tmp, nome) }.getOrNull()
+        if (renomeado == null) {
+            // A pasta não sabe renomear: grava direto com o nome final e tira o temporário (que é nosso).
+            runCatching { DocumentsContract.deleteDocument(cr, tmp) }
+            val doc = DocumentsContract.createDocument(cr, docUri(paiId), "application/octet-stream", nome) ?: error("a pasta não aceitou um arquivo novo")
+            cr.openOutputStream(doc)?.use { it.write(bytes) } ?: error("não foi possível gravar $nome")
+        }
+    }
+
+    /**
+     * "Testar pasta": SÓ LÊ, pela permissão já salva (sem abrir o seletor). Lista a pasta escolhida e as
+     * subpastas NKote-Sync e NKote-PC, e mostra o arquivo mais novo e a hora. Nunca grava nem apaga nada.
+     */
+    fun testar(): String = runCatching {
+        if (cr.persistedUriPermissions.none { it.uri == arvore && it.isReadPermission }) {
+            return "O app não tem mais a permissão desta pasta. Toque em \"Trocar pasta\" e escolha-a de novo."
+        }
+        data class Arquivo(val caminho: String, val modificado: Long)
+        val arquivos = mutableListOf<Arquivo>()
+        var temSync = false
+        fun varrer(id: String, prefixo: String, nivel: Int) {
+            val uri = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, id)
+            val colunas = arrayOf(
+                DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
+            )
+            val c = cr.query(uri, colunas, null, null, null) ?: error("a pasta não respondeu")
+            c.use {
+                while (it.moveToNext()) {
+                    val nome = it.getString(1) ?: continue
+                    if (it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
+                        if (nivel == 0 && nome == RAIZ) temSync = true
+                        if (nivel < 3 && (nivel > 0 || nome == RAIZ || nome == "NKote-PC")) varrer(it.getString(0), "$prefixo$nome/", nivel + 1)
+                    } else if (!nome.endsWith(".tmp")) {
+                        arquivos += Arquivo(prefixo + nome, if (it.isNull(3)) 0 else it.getLong(3))
+                    }
+                }
+            }
+        }
+        varrer(DocumentsContract.getTreeDocumentId(arvore), "", 0)
+        val noSync = arquivos.count { it.caminho.startsWith("$RAIZ/") }
+        val maisNovo = arquivos.filter { it.modificado > 0 }.maxByOrNull { it.modificado }
+        buildString {
+            append("Pasta lida sem problemas: ${arquivos.size} arquivo(s)")
+            append(if (temSync) ", $noSync em NKote-Sync." else ". A subpasta NKote-Sync ainda não existe (ela é criada ao ligar).")
+            maisNovo?.let { append("\nO mais novo: ${it.caminho}, de ${Formatos.dataHora(it.modificado)}.") }
+        }
+    }.getOrElse { "Não foi possível ler a pasta: ${it.message ?: it.javaClass.simpleName}. Toque em \"Trocar pasta\" e escolha-a de novo." }
+
+    companion object { const val RAIZ = "NKote-Sync" }
+}
+
+object SincronizacaoPessoal {
+    private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("sincronizacao", Context.MODE_PRIVATE)
+    fun pastaUri(context: Context): String? = prefs(context).getString("pasta", null)
+    fun guardarPasta(context: Context, uri: String) = prefs(context).edit().putString("pasta", uri).apply()
+
+    @Volatile private var sincronizador: Sincronizador? = null
+    @Volatile private var uriDoSincronizador: String? = null
+
+    /** Um por processo: a cópia "antes do primeiro lote" é feita uma vez por sessão. */
+    fun sincronizador(context: Context, c: com.hkawzz.nkote.AppContainer): Sincronizador? {
+        val app = context.applicationContext
+        val uri = pastaUri(app) ?: return null
+        sincronizador?.takeIf { uriDoSincronizador == uri }?.let { return it }
+        val copias = CopiasAntesDeSincronizar(File(app.filesDir, "antes-de-sincronizar"), c.backup, c.relogio)
+        return Sincronizador(c.banco, c.relogio, PastaDaSincronizacaoAndroid(app, uri), copiaAntesDeAplicar = { copias.fazer() })
+            .also { sincronizador = it; uriDoSincronizador = uri }
+    }
+
+    fun agora(context: Context) {
+        WorkManager.getInstance(context).enqueueUniqueWork("sincronizar", ExistingWorkPolicy.KEEP, OneTimeWorkRequestBuilder<SincronizacaoWorker>().build())
+    }
+
+    fun agendarPeriodica(context: Context) {
+        WorkManager.getInstance(context).enqueueUniquePeriodicWork(
+            "sincronizar-15min", ExistingPeriodicWorkPolicy.KEEP, PeriodicWorkRequestBuilder<SincronizacaoWorker>(15, TimeUnit.MINUTES).build(),
+        )
+    }
+
+    fun cancelarPeriodica(context: Context) = WorkManager.getInstance(context).cancelUniqueWork("sincronizar-15min")
+
+    /** Ao abrir o app e ao ir para segundo plano (a tarefa sai logo se estiver desligada); a cada 15 min se ligada. */
+    fun iniciar(app: android.app.Application) {
+        // v0.10: a cópia para o PC parou; a tarefa antiga, se ainda estiver na fila, sai.
+        WorkManager.getInstance(app).cancelUniqueWork("copia-para-pc")
+        if (pastaUri(app) != null) agendarPeriodica(app)
+        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+            override fun onStart(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
+            override fun onStop(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
+        })
+    }
+}
+
+class SincronizacaoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    override suspend fun doWork(): Result {
+        val app = applicationContext as? NkPayAplicacao ?: return Result.success()
+        runCatching { SincronizacaoPessoal.sincronizador(app, app.container)?.sincronizar() }
+        // O resultado fica registrado no banco; a tarefa termina como sucesso para não repetir sem fim.
+        return Result.success()
+    }
+}
+
+/** Mais → Backup → "Sincronizar com o PC" (só na versão pessoal). */
+@Composable
+fun SecaoSincronizacaoPessoal() {
+    val context = LocalContext.current
+    val container = LocalContainer.current
+    val escopo = rememberCoroutineScope()
+    val estado by container.banco.estadoDaSincronizacaoDao().observar().collectAsState(initial = null)
+    var versao by remember { mutableIntStateOf(0) }
+    var rodando by remember { mutableStateOf(false) }
+    var mensagem by remember { mutableStateOf<String?>(null) }
+    var confirmarDesligar by remember { mutableStateOf(false) }
+    val pasta = remember(versao) { SincronizacaoPessoal.pastaUri(context) }
+    val sugerida by produceState<String?>(null) { value = container.backupAutomatico.atual().pastaUri }
+
+    val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            SincronizacaoPessoal.guardarPasta(context, uri.toString()); versao++
+        }
+    }
+    // Ligar exige um backup manual feito AGORA (o arquivo que a pessoa guarda), antes de qualquer coisa.
+    val backupELigar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
+        if (uri == null) { mensagem = "Sem o backup, a sincronização não foi ligada."; return@rememberLauncherForActivityResult }
+        rodando = true; mensagem = null
+        escopo.launch {
+            mensagem = runCatching {
+                withContext(Dispatchers.IO) {
+                    context.contentResolver.openOutputStream(uri)?.use { container.backup.exportar(it) } ?: error("Não foi possível gravar o backup.")
+                    val s = SincronizacaoPessoal.sincronizador(context, container) ?: error("Escolha a pasta primeiro.")
+                    s.ligar("celular") { container.backup.exportar(it, marcarComoUltimo = false) }
+                    s.sincronizar()
+                }
+                SincronizacaoPessoal.agendarPeriodica(context)
+                "Backup salvo e sincronização ligada. Agora abra o NKote do PC e escolha a mesma pasta NKote-Sync."
+            }.getOrElse { "Não foi possível ligar: ${it.message}" }
+            rodando = false
+        }
+    }
+
+    NkCabecalhoSecao("Sincronizar com o PC")
+    NkCard {
+        Column(Modifier.padding(Espaco.l), verticalArrangement = Arrangement.spacedBy(Espaco.xs)) {
+            val e = estado
+            if (e == null) {
+                Text(
+                    "O celular e o NKote do computador ficam com os mesmos dados: o que você lançar num aparece no outro. Tudo passa por uma subpasta NKote-Sync da pasta escolhida (use uma pasta do Google Drive). Para ligar, o app pede um backup antes.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (pasta == null && sugerida != null) {
+                    NkBotaoSecundario("Usar a pasta do backup automático", { SincronizacaoPessoal.guardarPasta(context, sugerida!!); versao++ })
+                }
+                Text(if (pasta == null) "Nenhuma pasta escolhida." else "Pasta escolhida (os arquivos vão para NKote-Sync dentro dela).", style = MaterialTheme.typography.bodyMedium)
+                NkBotaoSecundario(if (pasta == null) "Escolher pasta" else "Trocar pasta", { escolher.launch(null) }, habilitado = !rodando)
+                NkBotaoPrimario("Fazer backup e ligar", { backupELigar.launch(container.backup.nomeSugerido()) }, habilitado = !rodando && pasta != null)
+            } else {
+                Text("Ligada neste aparelho (${e.dispositivoId}).", style = MaterialTheme.typography.bodyMedium)
+                val (texto, cor) = when (e.ultimoResultado) {
+                    "PAUSADA" -> "Pausada: ${e.ultimaMensagem.orEmpty()}" to Amarelo
+                    "FALHA" -> "A última tentativa falhou: ${e.ultimaMensagem.orEmpty()}" to RosaDespesa
+                    else -> (e.ultimaSincronizacaoEm?.let { "Última sincronização: ${Formatos.dataHora(it)}" } ?: "Ainda não sincronizou.") to VerdeEntrada
+                }
+                Text(texto, style = MaterialTheme.typography.bodySmall, color = cor)
+                if (e.ultimoResultado == "OK" && e.ultimaMensagem != null) Text(e.ultimaMensagem!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                for (a in Sincronizador.lerAvisos(e)) {
+                    Text("Atenção: depois de sincronizar, ${a.nome} ficou com ${Dinheiro.formatar(a.saldo)}. Confira os lançamentos dos dois aparelhos.", style = MaterialTheme.typography.bodySmall, color = Amarelo)
+                }
+                NkBotaoPrimario("Sincronizar agora", {
+                    rodando = true
+                    escopo.launch {
+                        val r = withContext(Dispatchers.IO) { SincronizacaoPessoal.sincronizador(context, container)?.sincronizar() }
+                        mensagem = when (r?.situacao) {
+                            Sincronizador.Situacao.OK -> "Sincronizado: ${r.enviados} enviada(s), ${r.aplicados} recebida(s)."
+                            null -> "Escolha a pasta de novo."
+                            else -> null
+                        }
+                        rodando = false
+                    }
+                }, habilitado = !rodando)
+                NkBotaoSecundario("Desligar", { confirmarDesligar = true }, habilitado = !rodando)
+            }
+            if (pasta != null) {
+                NkBotaoSecundario("Testar pasta", {
+                    rodando = true
+                    escopo.launch {
+                        mensagem = withContext(Dispatchers.IO) { PastaDaSincronizacaoAndroid(context, pasta).testar() }
+                        rodando = false
+                    }
+                }, habilitado = !rodando)
+            }
+            Text(
+                "As cópias nkote-pc antigas continuam na pasta NKote-PC; o celular não cria mais nenhuma.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            mensagem?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
+        }
+    }
+    if (confirmarDesligar) {
+        AlertDialog(
+            onDismissRequest = { confirmarDesligar = false },
+            title = { Text("Desligar a sincronização?") },
+            text = { Text("Nada é apagado, nem aqui nem na pasta. Para ligar de novo, o app faz uma base nova e o PC precisa importá-la outra vez.") },
+            confirmButton = {
+                TextButton({
+                    confirmarDesligar = false
+                    escopo.launch { Sincronizador(container.banco, container.relogio, PastaVazia).desligar(); SincronizacaoPessoal.cancelarPeriodica(context) }
+                }) { Text("Desligar") }
+            },
+            dismissButton = { TextButton({ confirmarDesligar = false }) { Text("Cancelar") } },
+        )
+    }
+}

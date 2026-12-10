@@ -109,7 +109,7 @@ class MigracaoV6Test {
         try {
             val db = banco.openHelper.writableDatabase
             assertEquals(NkPayBanco.VERSAO, db.version) // v0.8: o caminho 5 → 6 → 7 termina na versão atual (ADR 0033)
-            for (t in tabelasV5) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)))
+            for (t in tabelasV5) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|origemDispositivoId=NULL") })
             for (t in listOf("objetivo", "movimento_reserva")) db.query("SELECT COUNT(*) FROM $t").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             // O SQL das tabelas novas é idêntico ao do esquema 6 exportado pelo Room.
             for (o in esquema(6).getValue("entities").jsonArray.map { it.jsonObject }.filter { it.getValue("tableName").jsonPrimitive.content in setOf("objetivo", "movimento_reserva") }) {

@@ -134,7 +134,7 @@ class MigracaoV9Test {
             val db = banco.openHelper.writableDatabase
             assertEquals(NkPayBanco.VERSAO, db.version)
             // Nenhuma tabela existente muda.
-            for (t in tabelasV8) assertEquals("tabela $t mudou", antes.getValue(t), foto(db.query("SELECT * FROM $t ORDER BY 1")))
+            for (t in tabelasV8) assertEquals("tabela $t mudou", antes.getValue(t), foto(db.query("SELECT * FROM $t ORDER BY 1")).map { it.removeSuffix("|origemDispositivoId=NULL") })
             val v = visao(banco)
             val totais = Saldos.saldosPorConta(v.contas, v.movimentacoes)
             // Total de cada caixinha: o mesmo de antes (Fone 82,00; Viagem 205,00; Reserva 100,00), e a soma das partes bate.

@@ -543,6 +543,20 @@ class MovimentacaoRepositorio(
         )
         Resultado.Sucesso(Unit)
     }
+
+    /** v0.11 (PC, "Desfazer" logo depois de excluir): a movimentação volta, com as mesmas regras de criar. */
+    suspend fun desfazerExclusao(id: String): Resultado<Unit> = banco.transacaoConferida {
+        val antes = dao.buscar(id)?.takeIf { it.excluidoEm != null }
+            ?: return@transacaoConferida Resultado.Falha("Movimentação não encontrada.")
+        validar(antes.paraDominio())?.let { return@transacaoConferida Resultado.Falha(it) }
+        val depois = antes.copy(excluidoEm = null, atualizadoEm = relogio.agora())
+        dao.atualizar(depois)
+        auditor.registrar(
+            relogio.novoId(), Operacao.EDICAO, Auditor.MOVIMENTACAO, id,
+            resumo(depois, "restaurada"), MovimentacaoEntidade.serializer(), antes, depois,
+        )
+        Resultado.Sucesso(Unit)
+    }
 }
 
 /** v0.8 (D1): o motivo de uma movimentação protegida e a tela que a resolve. */

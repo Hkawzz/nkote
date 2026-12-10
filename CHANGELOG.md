@@ -4,6 +4,21 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.11.0] - 2026-12-10
+
+> ⚠️ **Antes de atualizar, gere um backup em Mais → Backup e guarde o arquivo fora do celular.**
+> Esta versão **atualiza o banco de dados (versão 11)**: o registro de alterações ganha um campo novo (vazio nos registros que já existem) e são criadas as tabelas da sincronização. Nenhum valor muda. Ela instala por cima do NKote (mesma assinatura).
+
+Preparação para o **NKote no computador, fase 2**.
+
+### Adicionado
+- Banco versão 11, com migração 10 → 11 testada (as tabelas ficam idênticas; o backup da v0.10 continua restaurando).
+- Por dentro: o motor de sincronização entre o celular e o computador por uma pasta comum (lotes que saem do registro de alterações; vence a alteração mais recente; nada é apagado). Na versão do GitHub ele **não é usado**: não há tela, tarefa nem serviço de sincronização (o CI confere).
+
+### Alterado
+- Restaurar um backup desliga a sincronização (só tem efeito na versão pessoal).
+- O relógio interno do app nunca volta: duas alterações nunca ficam com o mesmo instante, mesmo se o relógio do celular for ajustado para trás.
+
 ## [0.10.1] - 2026-12-10
 
 A versão do GitHub não lê notificações.

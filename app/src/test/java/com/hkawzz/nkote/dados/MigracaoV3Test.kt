@@ -131,7 +131,7 @@ class MigracaoV3Test {
             val db = banco.openHelper.writableDatabase // migra e valida o esquema contra as entidades v3
             assertEquals(NkPayBanco.VERSAO, db.version) // v0.5: o caminho 2 → 3 → 4 termina na versão atual (ADR 0020)
             // v0.5: a obrigação ganhou emprestimoId no fim, que precisa nascer vazia.
-            for (t in tabelasV2) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|emprestimoId=NULL") })
+            for (t in tabelasV2) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|emprestimoId=NULL").removeSuffix("|origemDispositivoId=NULL") })
             // As colunas novas da categoria nascem vazias: a aparência vem depois, auditada.
             db.query("SELECT COUNT(*) FROM categoria WHERE icone IS NOT NULL OR cor IS NOT NULL").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             for (t in listOf("compra", "pagamento_fatura")) {

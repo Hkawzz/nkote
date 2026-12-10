@@ -112,7 +112,7 @@ class MigracaoV7Test {
             val db = banco.openHelper.writableDatabase
             assertEquals(NkPayBanco.VERSAO, db.version) // v0.9: o banco atual é o 8
             // O objetivo ganhou contaCaixinhaId no fim, que nasce vazia; o resto é igual campo a campo.
-            for (t in tabelasV6) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|contaCaixinhaId=NULL").replace(Regex("\\|ordem=\\d+$"), "") }) // v0.9: conta.ordem
+            for (t in tabelasV6) assertEquals("tabela $t mudou", antes.getValue(t), foto({ db.query(it) }, consultaDe(t)).map { it.removeSuffix("|origemDispositivoId=NULL").removeSuffix("|contaCaixinhaId=NULL").replace(Regex("\\|ordem=\\d+$"), "") }) // v0.9: conta.ordem
             db.query("SELECT COUNT(*) FROM configuracao_backup").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             for (o in esquema(7).getValue("entities").jsonArray.map { it.jsonObject }.filter { it.getValue("tableName").jsonPrimitive.content == "configuracao_backup" }) {
                 val sql = o.getValue("createSql").jsonPrimitive.content.replace("\${TABLE_NAME}", "configuracao_backup").replace("CREATE TABLE IF NOT EXISTS", "CREATE TABLE")
