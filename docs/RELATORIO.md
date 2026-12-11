@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.11.2 | 10/12/2026 | Correção da sincronização: o celular espera o Drive trazer a lista nova (acabou o "um atrás") | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.2) |
 | v0.11.1 | 10/12/2026 | Correção da sincronização: as duas pastas "lotes" que o Drive criou valem como uma só (PC 0.2.1) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.1) |
 | v0.11.0 | 10/12/2026 | Banco 11 e sincronização entre o celular e o PC pela pasta do Drive (versão pessoal); app de PC 0.2.0 lança, paga e edita | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.0) |
 | v0.10.1 | 10/12/2026 | O APK do GitHub passa a ser a versão play (sem notificações nem PC), por causa do bloqueio do Play Protect | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.1) |
@@ -22,6 +23,16 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | v0.1.1 | 22/11/2026 | Valor estilo app de banco, transições e saldo por conta na Início | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.1) |
 | v0.1.0 | 22/11/2026 | Primeira versão de uso real: contas, categorias, movimentações, Início e auditoria | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.0) |
 | v0.0.1 | 21/11/2026 | Esqueleto instalável para validar o caminho até o celular | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.0.1) |
+
+---
+
+## v0.11.2 - "Um atrás"
+
+**O que aconteceu:** com a v0.11.1, a sincronização funcionava com um lançamento de atraso. Fazer o segundo trazia o primeiro, fazer o terceiro trazia o segundo. Na pasta estava tudo certo: cada lote chegava na hora, com o lançamento novo.
+
+**Causa:** quando o celular pede ao app do Google Drive a lista de uma pasta, o Drive responde na hora com a lista que tem guardada. Ele marca a resposta como "ainda carregando" (`EXTRA_LOADING`), busca a lista nova em segundo plano e avisa quando termina. O NKote usava a primeira resposta, então cada sincronização via o que a anterior tinha pedido.
+
+**Correção (só na versão pessoal):** quando a resposta vem "carregando", o celular espera o aviso do Drive, por até 15 segundos, e pergunta de novo, no máximo 3 vezes. Se o Drive não terminar, o celular usa o que tem e lê o resto na próxima vez, sem travar. Isso vale também para o "Testar pasta". Teste novo com um provedor falso que se comporta como o Drive. O app de PC não muda.
 
 ---
 
