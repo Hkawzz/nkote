@@ -30,9 +30,20 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 **O que aconteceu:** com a v0.11.1, a sincronização funcionava com um lançamento de atraso. Fazer o segundo trazia o primeiro, fazer o terceiro trazia o segundo. Na pasta estava tudo certo: cada lote chegava na hora, com o lançamento novo.
 
-**Causa:** quando o celular pede ao app do Google Drive a lista de uma pasta, o Drive responde na hora com a lista que tem guardada. Ele marca a resposta como "ainda carregando" (`EXTRA_LOADING`), busca a lista nova em segundo plano e avisa quando termina. O NKote usava a primeira resposta, então cada sincronização via o que a anterior tinha pedido.
+**Causa, achada pelos horários reais dos lotes** (o lote é gravado na hora em que o aparelho sincroniza, e cada alteração tem a sua hora):
+- **Celular:** um lançamento só ia para a pasta quando o app saía da tela, ao abrir de novo, a cada 15 minutos ou no "Sincronizar agora". Com o app aberto, ele também não buscava o que o PC mandava.
+  - Exemplo: o lançamento das 23:02:50 só saiu às 23:05:28.
+- **PC:** um lançamento só ia para a pasta na sincronização do minuto seguinte ou no ↻.
+- Resultado: quando o dono fazia o segundo lançamento, o primeiro tinha acabado de ser enviado. O código dos lotes estava certo: a consulta e as posições foram conferidas.
+- Uma causa a mais, que pode somar: quando o celular pede ao app do Google Drive a lista de uma pasta, o Drive responde na hora com a lista guardada, marcada como "ainda carregando" (`EXTRA_LOADING`). Depois ele avisa quando traz a nova.
 
-**Correção (só na versão pessoal):** quando a resposta vem "carregando", o celular espera o aviso do Drive, por até 15 segundos, e pergunta de novo, no máximo 3 vezes. Se o Drive não terminar, o celular usa o que tem e lê o resto na próxima vez, sem travar. Isso vale também para o "Testar pasta". Teste novo com um provedor falso que se comporta como o Drive. O app de PC não muda.
+**Correção:**
+- **Celular (só na versão pessoal), com o app aberto:**
+  - sincroniza 2 segundos depois de cada alteração, observando o registro de alterações;
+  - busca o que veio do PC a cada 1 minuto;
+  - tudo dentro do app, sem o WorkManager, que pode atrasar.
+- **Celular, na listagem do Drive:** se a resposta vier "carregando", espera o aviso, por até 15 segundos, e pergunta de novo, no máximo 3 vezes. Vale também para o "Testar pasta". Teste com um provedor falso que se comporta como o Drive.
+- **PC 0.2.2:** sincroniza logo depois de cada lançamento.
 
 ---
 

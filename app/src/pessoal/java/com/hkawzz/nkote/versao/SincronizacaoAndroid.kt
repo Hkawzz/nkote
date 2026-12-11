@@ -28,8 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -53,6 +56,10 @@ import com.hkawzz.nkote.ui.theme.Espaco
 import com.hkawzz.nkote.ui.theme.RosaDespesa
 import com.hkawzz.nkote.ui.theme.VerdeEntrada
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -226,6 +233,7 @@ class PastaDaSincronizacaoAndroid(
     }
 }
 
+@OptIn(FlowPreview::class)
 object SincronizacaoPessoal {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("sincronizacao", Context.MODE_PRIVATE)
     fun pastaUri(context: Context): String? = prefs(context).getString("pasta", null)
@@ -261,10 +269,33 @@ object SincronizacaoPessoal {
         // v0.10: a cópia para o PC parou; a tarefa antiga, se ainda estiver na fila, sai.
         WorkManager.getInstance(app).cancelUniqueWork("copia-para-pc")
         if (pastaUri(app) != null) agendarPeriodica(app)
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+        val dono = ProcessLifecycleOwner.get()
+        dono.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
             override fun onStop(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
         })
+        // v0.11.2: com o app aberto, sincroniza logo depois de cada lançamento (2 s sem mudar nada) e
+        // busca o que veio do PC a cada 1 minuto, como o PC faz. Antes, um lançamento só saía ao sair do
+        // app, e o que o PC mandava só chegava ao abrir de novo: parecia sempre "um atrás".
+        val container = (app as? NkPayAplicacao)?.container ?: return
+        dono.lifecycleScope.launch {
+            dono.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    container.banco.sincronizacaoDao().observarUltimaPosicaoDaAuditoria()
+                        .drop(1).debounce(2_000).collect { sincronizarAqui(app, container) }
+                }
+                while (true) {
+                    delay(60_000)
+                    sincronizarAqui(app, container)
+                }
+            }
+        }
+    }
+
+    /** Dentro do app (sem o WorkManager, que pode atrasar). Desligada: sai sem fazer nada. */
+    private suspend fun sincronizarAqui(app: android.app.Application, c: com.hkawzz.nkote.AppContainer) {
+        if (pastaUri(app) == null) return
+        withContext(Dispatchers.IO) { runCatching { sincronizador(app, c)?.sincronizar() } }
     }
 }
 

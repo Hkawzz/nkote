@@ -9,7 +9,10 @@ As notas de cada Release do GitHub são tiradas automaticamente da seção da ve
 > O banco de dados **não muda** (continua na versão 11). Instala por cima do NKote (mesma assinatura).
 
 ### Corrigido
-- Sincronização com o PC (só na versão pessoal): o celular via as alterações do PC sempre com uma de atraso. O app do Google Drive responde na hora com a lista de arquivos que tem guardada e só depois traz a nova; agora o celular espera a lista nova (até 15 segundos) antes de ler. Na versão do GitHub nada muda.
+- Sincronização com o PC (só na versão pessoal): parecia sempre "um atrás".
+  - Com o app aberto, o celular agora sincroniza logo depois de cada lançamento e busca o que veio do PC a cada minuto. Antes, um lançamento só saía ao sair do app.
+  - O celular espera o Google Drive trazer a lista nova de arquivos (até 15 segundos) antes de ler.
+  - Na versão do GitHub nada muda.
 
 ## [0.11.1] - 2026-12-10
 
