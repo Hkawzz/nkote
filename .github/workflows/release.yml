@@ -142,10 +142,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSAO: ${{ steps.versao.outputs.versao }}
-        run: >
-          gh release create "$GITHUB_REF_NAME" "NKote-v$VERSAO.apk" "nkote-v$VERSAO.aab"
-          --title "NKote v$VERSAO"
-          --notes "Baixe o \`NKote-v$VERSAO.apk\`."
+        run: |
+          # As notas são a seção do CHANGELOG (o aviso de backup vem primeiro), mais a linha do APK.
+          printf '\n\nBaixe o `NKote-v%s.apk`.\n' "$VERSAO" >> notas.md
+          gh release create "$GITHUB_REF_NAME" "NKote-v$VERSAO.apk" "nkote-v$VERSAO.aab" \
+            --title "NKote v$VERSAO" --notes-file notas.md
 
       - name: Apagar a keystore temporária
         if: always()
