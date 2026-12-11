@@ -53,3 +53,11 @@ Entrada, despesa e transferência (lançar, editar, excluir, desfazer); pagar co
 - As rotinas de abertura do celular não rodam no PC (ADR 0042 §2).
 - Quando o esquema passar de 11, o banco do PC vai precisar das migrações também na JVM. Hoje elas estão só no `androidMain`.
 - Testes (`:nucleo:jvmTest`, `SincronizacaoTest`): convergência com alterações intercaladas e conflitantes, trocadas em ordens diferentes e repetidas; lote aplicado duas vezes; lote truncado; esquema mais novo; saldo negativo; pasta fora do ar; o que veio de fora não é reenviado. `MigracaoV11Test` cobre a migração 10→11 e o backup v10/v11. `PontaAPontaTest` simula um celular e um PC fictícios lançando e sincronizando pela pasta.
+
+## Adendo (v0.11.1): pastas com o mesmo nome
+- **O que falhou:** "cada aparelho só grava os seus arquivos" não impede o Drive de duplicar uma **pasta** que os dois criam antes de ele juntar. No primeiro teste real, os dois criaram `lotes`. O Drive guardou as duas, e no PC a segunda aparece como `lotes (1)`. Cada aparelho só lia a sua.
+- **Decisão:**
+  - Em cada nível do caminho, as pastas `nome`, `nome (1)`, `nome (2)`… valem como a mesma pasta (`mesmoNomeDePasta`). No celular, as duas têm o mesmo nome no seletor.
+  - `listar` junta o conteúdo de todas, `ler` procura em todas e `gravar` usa a que já tem o arquivo ou a pasta do aparelho.
+  - Nada é renomeado nem apagado.
+- **Prevenção:** `ligar` cria `lotes/LEIA-ME.txt` junto com a base. Como o PC só entra depois de baixar a base, ele encontra a pasta pronta. Os nomes com ponto em `lotes/` não são tratados como aparelhos.

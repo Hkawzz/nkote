@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.11.1 | 10/12/2026 | Correção da sincronização: as duas pastas "lotes" que o Drive criou valem como uma só (PC 0.2.1) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.1) |
 | v0.11.0 | 10/12/2026 | Banco 11 e sincronização entre o celular e o PC pela pasta do Drive (versão pessoal); app de PC 0.2.0 lança, paga e edita | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.0) |
 | v0.10.1 | 10/12/2026 | O APK do GitHub passa a ser a versão play (sem notificações nem PC), por causa do bloqueio do Play Protect | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.1) |
 | v0.10.0 | 08/12/2026 | Módulo compartilhado com o PC e cópia para o PC na pasta do Drive (versão pessoal); app de PC 0.1.0 só leitura, no repositório privado | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.0) |
@@ -21,6 +22,26 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | v0.1.1 | 22/11/2026 | Valor estilo app de banco, transições e saldo por conta na Início | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.1) |
 | v0.1.0 | 22/11/2026 | Primeira versão de uso real: contas, categorias, movimentações, Início e auditoria | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.0) |
 | v0.0.1 | 21/11/2026 | Esqueleto instalável para validar o caminho até o celular | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.0.1) |
+
+---
+
+## v0.11.1 - As duas pastas "lotes"
+
+**O que aconteceu:** no primeiro teste real, o dono lançou no PC e no celular e nada apareceu no outro aparelho.
+- O PC criou a pasta `NKote-Sync/lotes` às 22:39.
+- O celular criou a dele às 22:41, antes de o Drive do celular trazer a do PC.
+- O Google Drive aceita duas pastas com o mesmo nome e guardou as duas. No PC, a segunda aparece como `lotes (1)`.
+- Cada aparelho gravava e lia só a sua, então nenhum via o outro. Nada se perdeu: os lotes estavam lá.
+
+**Por que passou:** a ADR 0043 dizia que, como cada aparelho grava só os seus arquivos, o Drive nunca cria cópias. Isso vale para arquivos, não para uma pasta que os dois criam.
+
+**Correção (no `:nucleo` e na pasta do Android):**
+- "lotes", "lotes (1)" e assim por diante valem como a mesma pasta: listar junta, ler procura em todas e gravar usa a que já existe.
+- Nada é renomeado, juntado à mão nem apagado, seguindo a regra 10 do briefing.
+- Ao ligar, o celular cria a `lotes` junto com a base, com um `LEIA-ME.txt`, então o PC a encontra pronta.
+- Teste novo, que reproduz o caso: as duas pastas, os dois aparelhos lendo um ao outro e o PC continuando na pasta dele.
+
+**App de PC 0.2.1:** o mesmo núcleo corrigido. A versão play não muda.
 
 ---
 

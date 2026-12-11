@@ -41,9 +41,20 @@ interface PastaDeSincronizacao {
     /** O conteúdo do arquivo, ou null se ele não existe (ainda). */
     suspend fun ler(caminho: String): ByteArray?
 
-    /** Grava o arquivo (cria as pastas): primeiro um `.tmp`, depois o nome final. */
+    /**
+     * Grava o arquivo (cria as pastas que faltam): primeiro um `.tmp`, depois o nome final.
+     *
+     * v0.11.1: o Drive pode guardar DUAS pastas com o mesmo nome quando os dois aparelhos a criam antes
+     * de ele juntar (no PC a segunda aparece como "lotes (1)"). Toda implementação trata as pastas
+     * de mesmo nome ([mesmoNomeDePasta]) como uma só: listar junta, ler procura em todas, gravar usa
+     * uma que já existe.
+     */
     suspend fun gravar(caminho: String, bytes: ByteArray)
 }
+
+/** "lotes", "lotes (1)", "lotes (2)"… valem como a mesma pasta "lotes" (cópias criadas pelo Drive). */
+fun mesmoNomeDePasta(nome: String, alvo: String): Boolean =
+    nome == alvo || (nome.startsWith("$alvo (") && nome.endsWith(")") && nome.substring(alvo.length + 2, nome.length - 1).all { it.isDigit() } && nome.length > alvo.length + 3)
 
 @Serializable
 data class AlteracaoNoLote(
@@ -150,6 +161,9 @@ class Sincronizador(
         val info = InfoDaBase(baseId = baseId, dispositivoId = dispositivoId, versaoBanco = NkPayBanco.VERSAO, criadoEm = agora, arquivo = "$nome.nkote", sha256 = sha256(bytes))
         pasta.gravar("$BASE/$nome.nkote", bytes)
         pasta.gravar("$BASE/$nome.json", json.encodeToString(InfoDaBase.serializer(), info).toByteArray())
+        // v0.11.1: a pasta dos lotes nasce junto com a base, então o PC (que só entra depois de baixar a
+        // base) a encontra pronta e não cria uma segunda.
+        pasta.gravar("$LOTES/$LEIA_ME", "Pasta dos lotes do NKote. Não apague nem mova nada daqui.".toByteArray())
         banco.withTransaction {
             estado.esquecerDispositivos()
             estado.salvar(novoEstado(dispositivoId, baseId, posicao, agora))
@@ -247,7 +261,8 @@ class Sincronizador(
         val mensagens = mutableListOf<String>()
         // 1. Lê tudo o que está pendente, em ordem, sem aplicar nada ainda.
         val pendentes = mutableListOf<Lote>()
-        for (outro in pasta.listar(LOTES).filter { it != e.dispositivoId }.sorted()) {
+        // Só as pastas dos aparelhos (o LEIA-ME e outros arquivos soltos têm ponto no nome).
+        for (outro in pasta.listar(LOTES).filter { it != e.dispositivoId && '.' !in it }.sorted()) {
             var seq = (estado.dispositivo(outro)?.ultimoSeqAplicado ?: 0) + 1
             while (true) {
                 val bytes = pasta.ler(caminhoDoLote(outro, seq)) ?: break
@@ -329,6 +344,7 @@ class Sincronizador(
     companion object {
         const val BASE = "base"
         const val LOTES = "lotes"
+        const val LEIA_ME = "LEIA-ME.txt"
         /** Uma sincronização por vez no processo (a do app e a do WorkManager não se cruzam). */
         private val trava = Mutex()
         private val NATUREZAS_COM_SALDO = setOf(Natureza.PROPRIO, Natureza.BENEFICIO, Natureza.CAIXINHA)

@@ -38,6 +38,7 @@ import androidx.work.WorkerParameters
 import com.hkawzz.nkote.NkPayAplicacao
 import com.hkawzz.nkote.dados.CopiasAntesDeSincronizar
 import com.hkawzz.nkote.dados.PastaDeSincronizacao
+import com.hkawzz.nkote.dados.mesmoNomeDePasta
 import com.hkawzz.nkote.dados.Sincronizador
 import com.hkawzz.nkote.dominio.Dinheiro
 import com.hkawzz.nkote.ui.Formatos
@@ -86,37 +87,43 @@ class PastaDaSincronizacaoAndroid(context: Context, uriDaArvore: String) : Pasta
 
     private fun docUri(id: String) = DocumentsContract.buildDocumentUriUsingTree(arvore, id)
 
-    /** O id da pasta do caminho (a partir de NKote-Sync); null se não existe e [criar] é falso. */
-    private fun pasta(partes: List<String>, criar: Boolean): String? {
-        var atual = DocumentsContract.getTreeDocumentId(arvore)
-        for (nome in listOf(RAIZ) + partes) {
-            val achado = filhos(atual).firstOrNull { it.pasta && it.nome == nome }?.id
-            atual = achado ?: if (!criar) return null else {
-                DocumentsContract.createDocument(cr, docUri(atual), DocumentsContract.Document.MIME_TYPE_DIR, nome)
+    /**
+     * v0.11.1: o Drive pode ter DUAS pastas com o mesmo nome (os dois aparelhos criaram "lotes" antes de
+     * ele juntar). As subpastas de [paiId] que valem como [nome], a primeira criada antes.
+     */
+    private fun iguais(paiId: String, nome: String): List<Doc> =
+        filhos(paiId).filter { it.pasta && mesmoNomeDePasta(it.nome, nome) }.sortedWith(compareBy({ it.nome != nome }, { it.id }))
+
+    /** Os ids de TODAS as pastas do caminho (a partir de NKote-Sync). */
+    private fun pastas(partes: List<String>): List<String> =
+        (listOf(RAIZ) + partes).fold(listOf(DocumentsContract.getTreeDocumentId(arvore))) { atuais, p -> atuais.flatMap { iguais(it, p).map(Doc::id) } }
+
+    /** A pasta onde gravar: uma que já existe em cada nível; só cria o que falta. */
+    private fun pastaParaGravar(partes: List<String>): String =
+        (listOf(RAIZ) + partes).fold(DocumentsContract.getTreeDocumentId(arvore)) { atual, nome ->
+            iguais(atual, nome).firstOrNull()?.id
+                ?: DocumentsContract.createDocument(cr, docUri(atual), DocumentsContract.Document.MIME_TYPE_DIR, nome)
                     ?.let { DocumentsContract.getDocumentId(it) } ?: error("a pasta não aceitou a subpasta $nome")
-            }
         }
-        return atual
-    }
 
     private fun partes(caminho: String) = caminho.split('/').filter { it.isNotEmpty() }
 
     override suspend fun listar(caminho: String): List<String> = withContext(Dispatchers.IO) {
-        val id = pasta(partes(caminho), criar = false) ?: return@withContext emptyList()
-        filhos(id).map { it.nome }.filterNot { it.endsWith(".tmp") }.distinct().sorted()
+        pastas(partes(caminho)).flatMap { id -> filhos(id).map { it.nome } }.filterNot { it.endsWith(".tmp") }.distinct().sorted()
     }
 
     override suspend fun ler(caminho: String): ByteArray? = withContext(Dispatchers.IO) {
         val p = partes(caminho)
-        val id = pasta(p.dropLast(1), criar = false) ?: return@withContext null
-        val doc = filhos(id).firstOrNull { !it.pasta && it.nome == p.last() } ?: return@withContext null
+        val doc = pastas(p.dropLast(1)).firstNotNullOfOrNull { id -> filhos(id).firstOrNull { !it.pasta && it.nome == p.last() } }
+            ?: return@withContext null
         cr.openInputStream(docUri(doc.id))?.use { it.readBytes() }
     }
 
     override suspend fun gravar(caminho: String, bytes: ByteArray) = withContext(Dispatchers.IO) {
         val p = partes(caminho)
-        val paiId = pasta(p.dropLast(1), criar = true)!!
         val nome = p.last()
+        val candidatas = pastas(p.dropLast(1))
+        val paiId = candidatas.firstOrNull { id -> filhos(id).any { !it.pasta && it.nome == nome } } ?: candidatas.firstOrNull() ?: pastaParaGravar(p.dropLast(1))
         val existente = filhos(paiId).firstOrNull { !it.pasta && it.nome == nome }
         if (existente != null) {
             // Só acontece ao regravar o MESMO lote pendente (conteúdo idêntico).
@@ -156,8 +163,8 @@ class PastaDaSincronizacaoAndroid(context: Context, uriDaArvore: String) : Pasta
                 while (it.moveToNext()) {
                     val nome = it.getString(1) ?: continue
                     if (it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        if (nivel == 0 && nome == RAIZ) temSync = true
-                        if (nivel < 3 && (nivel > 0 || nome == RAIZ || nome == "NKote-PC")) varrer(it.getString(0), "$prefixo$nome/", nivel + 1)
+                        if (nivel == 0 && mesmoNomeDePasta(nome, RAIZ)) temSync = true
+                        if (nivel < 3 && (nivel > 0 || mesmoNomeDePasta(nome, RAIZ) || nome == "NKote-PC")) varrer(it.getString(0), "$prefixo$nome/", nivel + 1)
                     } else if (!nome.endsWith(".tmp")) {
                         arquivos += Arquivo(prefixo + nome, if (it.isNull(3)) 0 else it.getLong(3))
                     }
