@@ -2,6 +2,8 @@ package com.hkawzz.nkote.versao
 
 import android.content.Context
 import android.content.Intent
+import android.database.ContentObserver
+import android.database.Cursor
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -26,8 +28,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.DefaultLifecycleObserver
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ExistingWorkPolicy
@@ -51,9 +56,14 @@ import com.hkawzz.nkote.ui.theme.Espaco
 import com.hkawzz.nkote.ui.theme.RosaDespesa
 import com.hkawzz.nkote.ui.theme.VerdeEntrada
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
 // v0.11 (fase 2 do PC, ADR 0043), só na versão pessoal: sincronização com o NKote do PC por uma
@@ -70,19 +80,55 @@ private object PastaVazia : PastaDeSincronizacao {
 }
 
 /** A subpasta NKote-Sync dentro da árvore escolhida pelo seletor do Android. Caminhos com "/". */
-class PastaDaSincronizacaoAndroid(context: Context, uriDaArvore: String) : PastaDeSincronizacao {
+class PastaDaSincronizacaoAndroid(
+    context: Context,
+    uriDaArvore: String,
+    private val esperaMs: Long = 15_000,
+) : PastaDeSincronizacao {
     private val cr = context.contentResolver
     private val arvore = Uri.parse(uriDaArvore)
 
     private data class Doc(val id: String, val nome: String, val pasta: Boolean)
 
+    /**
+     * v0.11.2: o app do Google Drive responde a uma listagem NA HORA com a lista que tem guardada e
+     * marca o resultado com EXTRA_LOADING enquanto busca a nova; quando termina, avisa a URI do
+     * resultado. Usar a resposta imediata deixava a sincronização "um atrás" (cada vez via o que a
+     * vez anterior tinha pedido). Agora, se a resposta vier "carregando", espera o aviso (até
+     * [esperaMs]) e pergunta de novo, no máximo [TENTATIVAS] vezes.
+     */
+    private fun <T> consultar(uri: Uri, colunas: Array<String>, ler: (Cursor) -> T): T? {
+        var tentativa = 0
+        while (true) {
+            val aviso = CountDownLatch(1)
+            val observador = object : ContentObserver(null) {
+                override fun onChange(selfChange: Boolean) = aviso.countDown()
+            }
+            // Registrado ANTES da consulta, para não perder um aviso que chegue logo.
+            cr.registerContentObserver(uri, true, observador)
+            try {
+                val c = cr.query(uri, colunas, null, null, null) ?: return null
+                val carregando = c.extras?.getBoolean(DocumentsContract.EXTRA_LOADING, false) == true
+                if (!carregando || tentativa >= TENTATIVAS) return c.use(ler)
+                val alvo = c.notificationUri
+                if (alvo != null && alvo != uri) cr.registerContentObserver(alvo, true, observador)
+                c.close()
+                aviso.await(esperaMs, TimeUnit.MILLISECONDS)
+            } finally {
+                cr.unregisterContentObserver(observador)
+            }
+            tentativa++
+        }
+    }
+
     private fun filhos(paiId: String): List<Doc> {
         val uri = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, paiId)
-        val l = mutableListOf<Doc>()
-        cr.query(uri, arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE), null, null, null)?.use { c ->
+        val colunas = arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME, DocumentsContract.Document.COLUMN_MIME_TYPE)
+        return consultar(uri, colunas) { c ->
+            val l = mutableListOf<Doc>()
             while (c.moveToNext()) l += Doc(c.getString(0), c.getString(1) ?: "", c.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR)
-        }
-        return l
+            l
+        }.orEmpty()
     }
 
     private fun docUri(id: String) = DocumentsContract.buildDocumentUriUsingTree(arvore, id)
@@ -158,8 +204,7 @@ class PastaDaSincronizacaoAndroid(context: Context, uriDaArvore: String) : Pasta
                 DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
                 DocumentsContract.Document.COLUMN_MIME_TYPE, DocumentsContract.Document.COLUMN_LAST_MODIFIED,
             )
-            val c = cr.query(uri, colunas, null, null, null) ?: error("a pasta não respondeu")
-            c.use {
+            consultar(uri, colunas) {
                 while (it.moveToNext()) {
                     val nome = it.getString(1) ?: continue
                     if (it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
@@ -169,7 +214,7 @@ class PastaDaSincronizacaoAndroid(context: Context, uriDaArvore: String) : Pasta
                         arquivos += Arquivo(prefixo + nome, if (it.isNull(3)) 0 else it.getLong(3))
                     }
                 }
-            }
+            } ?: error("a pasta não respondeu")
         }
         varrer(DocumentsContract.getTreeDocumentId(arvore), "", 0)
         val noSync = arquivos.count { it.caminho.startsWith("$RAIZ/") }
@@ -181,9 +226,14 @@ class PastaDaSincronizacaoAndroid(context: Context, uriDaArvore: String) : Pasta
         }
     }.getOrElse { "Não foi possível ler a pasta: ${it.message ?: it.javaClass.simpleName}. Toque em \"Trocar pasta\" e escolha-a de novo." }
 
-    companion object { const val RAIZ = "NKote-Sync" }
+    companion object {
+        const val RAIZ = "NKote-Sync"
+        /** Quantas vezes perguntar de novo uma listagem que veio "carregando". */
+        const val TENTATIVAS = 3
+    }
 }
 
+@OptIn(FlowPreview::class)
 object SincronizacaoPessoal {
     private fun prefs(context: Context) = context.applicationContext.getSharedPreferences("sincronizacao", Context.MODE_PRIVATE)
     fun pastaUri(context: Context): String? = prefs(context).getString("pasta", null)
@@ -219,10 +269,33 @@ object SincronizacaoPessoal {
         // v0.10: a cópia para o PC parou; a tarefa antiga, se ainda estiver na fila, sai.
         WorkManager.getInstance(app).cancelUniqueWork("copia-para-pc")
         if (pastaUri(app) != null) agendarPeriodica(app)
-        ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
+        val dono = ProcessLifecycleOwner.get()
+        dono.lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onStart(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
             override fun onStop(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
         })
+        // v0.11.2: com o app aberto, sincroniza logo depois de cada lançamento (2 s sem mudar nada) e
+        // busca o que veio do PC a cada 1 minuto, como o PC faz. Antes, um lançamento só saía ao sair do
+        // app, e o que o PC mandava só chegava ao abrir de novo: parecia sempre "um atrás".
+        val container = (app as? NkPayAplicacao)?.container ?: return
+        dono.lifecycleScope.launch {
+            dono.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                launch {
+                    container.banco.sincronizacaoDao().observarUltimaPosicaoDaAuditoria()
+                        .drop(1).debounce(2_000).collect { sincronizarAqui(app, container) }
+                }
+                while (true) {
+                    delay(60_000)
+                    sincronizarAqui(app, container)
+                }
+            }
+        }
+    }
+
+    /** Dentro do app (sem o WorkManager, que pode atrasar). Desligada: sai sem fazer nada. */
+    private suspend fun sincronizarAqui(app: android.app.Application, c: com.hkawzz.nkote.AppContainer) {
+        if (pastaUri(app) == null) return
+        withContext(Dispatchers.IO) { runCatching { sincronizador(app, c)?.sincronizar() } }
     }
 }
 

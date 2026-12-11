@@ -4,6 +4,16 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.11.2] - 2026-12-10
+
+> O banco de dados **não muda** (continua na versão 11). Instala por cima do NKote (mesma assinatura).
+
+### Corrigido
+- Sincronização com o PC (só na versão pessoal): parecia sempre "um atrás".
+  - Com o app aberto, o celular agora sincroniza logo depois de cada lançamento e busca o que veio do PC a cada minuto. Antes, um lançamento só saía ao sair do app.
+  - O celular espera o Google Drive trazer a lista nova de arquivos (até 15 segundos) antes de ler.
+  - Na versão do GitHub nada muda.
+
 ## [0.11.1] - 2026-12-10
 
 > O banco de dados **não muda** (continua na versão 11). Instala por cima do NKote (mesma assinatura).

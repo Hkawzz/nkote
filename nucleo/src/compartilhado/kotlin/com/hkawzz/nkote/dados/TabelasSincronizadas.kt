@@ -94,6 +94,9 @@ interface SincronizacaoDao {
 
     @Query("SELECT COALESCE(MAX(rowid), 0) FROM auditoria") suspend fun ultimaPosicaoDaAuditoria(): Long
 
+    /** v0.11.2: muda a cada alteração gravada (o celular sincroniza logo depois de cada lançamento). */
+    @Query("SELECT COALESCE(MAX(rowid), 0) FROM auditoria") fun observarUltimaPosicaoDaAuditoria(): kotlinx.coroutines.flow.Flow<Long>
+
     /** O maior atualizadoEm de todas as tabelas sincronizadas (o relógio da sincronização parte dele). */
     @Query(
         """SELECT MAX(m) FROM (
