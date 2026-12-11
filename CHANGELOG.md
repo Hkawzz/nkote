@@ -4,6 +4,13 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.11.1] - 2026-12-10
+
+> O banco de dados **não muda** (continua na versão 11). Instala por cima do NKote (mesma assinatura).
+
+### Corrigido
+- Sincronização com o PC (só na versão pessoal): quando o celular e o PC criavam a pasta dos lotes ao mesmo tempo, o Google Drive guardava duas pastas com o mesmo nome e nenhum aparelho via o que o outro lançou. Agora as duas valem como uma só (nada é apagado), e ao ligar a sincronização o celular já cria essa pasta. Na versão do GitHub nada muda.
+
 ## [0.11.0] - 2026-12-10
 
 > ⚠️ **Antes de atualizar, gere um backup em Mais → Backup e guarde o arquivo fora do celular.**

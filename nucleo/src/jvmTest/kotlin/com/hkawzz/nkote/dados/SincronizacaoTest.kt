@@ -226,4 +226,52 @@ class SincronizacaoTest {
         val celularId = celular.estadoDaSincronizacaoDao().buscar()!!.dispositivoId
         assertEquals(listOf("lote-000001.json"), pasta.listar("lotes/$celularId"))
     }
+
+    @Test
+    fun `ligar ja cria a pasta dos lotes`() = runBlocking {
+        assertTrue(File(raiz, "lotes/${Sincronizador.LEIA_ME}").isFile)
+        ok(sp.sincronizar()) // o LEIA-ME não é confundido com um aparelho
+        Unit
+    }
+
+    /**
+     * v0.11.1 (o caso real do dono): o PC e o celular criaram "lotes" antes de o Drive juntar, e o
+     * Drive guardou DUAS pastas (no PC a segunda aparece como "lotes (1)"). Cada um gravava na sua e
+     * ninguém via nada. Agora os dois leem as duas, e nada é renomeado nem apagado.
+     */
+    @Test
+    fun `duas pastas lotes criadas pelo Drive valem como uma so`() = runBlocking {
+        File(raiz, "lotes").deleteRecursively() // como era antes do 0.11.1: ligar não criava a pasta
+        ok(p.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 1_100, conta(pc, "Pix Banco"), null, null, "Despesa no PC")))
+        ok(sp.sincronizar())
+        // O Drive juntou as duas: a do PC virou "lotes (1)"; a do celular nasce como "lotes".
+        assertTrue(File(raiz, "lotes").renameTo(File(raiz, "lotes (1)")))
+        ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.ENTRADA, dia, 2_200, conta(celular, "Pix Banco"), null, null, "Entrada no celular")))
+        File(raiz, "lotes").mkdirs()
+
+        assertEquals(1, ok(sc.sincronizar()).aplicados) // o celular lê o lote do PC em "lotes (1)"
+        assertEquals(1, ok(sp.sincronizar()).aplicados) // o PC lê o do celular em "lotes"
+        assertIguais()
+
+        // O próximo lote do PC continua na pasta dele; nenhuma terceira pasta é criada.
+        ok(p.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 300, conta(pc, "Pix Banco"), null, null, "Outra no PC")))
+        ok(sp.sincronizar())
+        ok(sc.sincronizar())
+        assertIguais()
+        val pcId = pc.estadoDaSincronizacaoDao().buscar()!!.dispositivoId
+        val arvore = raiz.walkTopDown().map { it.relativeTo(raiz).path }.sorted().joinToString("\n")
+        assertEquals(arvore, listOf("lote-000001.json", "lote-000002.json"), File(raiz, "lotes (1)/$pcId").list()!!.sorted())
+        assertEquals(listOf("lotes", "lotes (1)", "base").sorted(), raiz.list()!!.sorted())
+    }
+
+    @Test
+    fun `nomes de pasta iguais`() {
+        assertTrue(mesmoNomeDePasta("lotes", "lotes"))
+        assertTrue(mesmoNomeDePasta("lotes (1)", "lotes"))
+        assertTrue(mesmoNomeDePasta("lotes (12)", "lotes"))
+        assertTrue(!mesmoNomeDePasta("lotes ()", "lotes"))
+        assertTrue(!mesmoNomeDePasta("lotes (a)", "lotes"))
+        assertTrue(!mesmoNomeDePasta("lotes-velhos", "lotes"))
+        assertTrue(!mesmoNomeDePasta("base", "lotes"))
+    }
 }
