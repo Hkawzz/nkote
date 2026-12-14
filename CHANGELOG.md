@@ -4,6 +4,23 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.11.3] - 2026-12-14
+
+> O banco de dados **não muda** (continua na versão 11). Instala por cima do NKote (mesma assinatura).
+> Inclui a 0.11.2, que não chegou a ser publicada. Na versão do GitHub nada muda: tudo abaixo é da sincronização com o PC, que só existe na versão pessoal.
+
+### Corrigido
+- O que era lançado no PC só chegava ao celular depois de alguém abrir a pasta no app do Google Drive. O Drive do celular entregava a lista de arquivos que tinha guardada. Agora, antes de ler, o celular pede ao Drive a lista nova da pasta (o mesmo pedido de "puxar para atualizar" do app Arquivos). Se o Drive não atender o pedido, tudo continua como antes.
+- Se o Drive mostra um arquivo do outro aparelho mais novo, mas ainda não entregou o anterior, o app avisa "Faltam arquivos do PC; o Drive do celular ainda não os entregou", em vez de parar calado. Nenhum lançamento é pulado.
+- Da 0.11.2: o app parecia sempre "um atrás".
+  - Com o app aberto, o celular agora sincroniza logo depois de cada lançamento e busca o que veio do PC a cada minuto.
+  - O celular espera o Google Drive trazer a lista nova (até 15 segundos) quando ele avisa que ainda está carregando.
+
+### Novo
+- Em Mais → Backup → "Sincronizar com o PC":
+  - "Último lote recebido do PC: N, de dd/MM HH:mm";
+  - o "Testar pasta" mostra o último arquivo do PC que o celular enxerga e se o Drive aceitou o pedido de lista nova.
+
 ## [0.11.1] - 2026-12-10
 
 > O banco de dados **não muda** (continua na versão 11). Instala por cima do NKote (mesma assinatura).

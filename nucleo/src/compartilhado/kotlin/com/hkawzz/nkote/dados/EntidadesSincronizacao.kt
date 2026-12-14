@@ -56,6 +56,8 @@ interface EstadoDaSincronizacaoDao {
 
     @Query("SELECT * FROM sinc_dispositivo WHERE dispositivoId = :id") suspend fun dispositivo(id: String): SincDispositivoEntidade?
     @Query("SELECT * FROM sinc_dispositivo") suspend fun dispositivos(): List<SincDispositivoEntidade>
+    /** v0.11.3: "Último lote recebido do PC" na tela da sincronização. */
+    @Query("SELECT * FROM sinc_dispositivo") fun observarDispositivos(): Flow<List<SincDispositivoEntidade>>
     @Insert(onConflict = OnConflictStrategy.REPLACE) suspend fun salvarDispositivo(e: SincDispositivoEntidade)
     @Query("DELETE FROM sinc_dispositivo") suspend fun esquecerDispositivos()
 

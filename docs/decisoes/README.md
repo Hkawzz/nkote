@@ -47,3 +47,4 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0041](0041-tres-versoes-do-apk.md) | As três versões do APK (play, GitHub, pessoal) | Aceita |
 | [0042](0042-pre-requisitos-da-sincronizacao.md) | Pré-requisitos da sincronização com o PC (esquema, auditoria, banco do PC) | Aceita |
 | [0043](0043-sincronizacao-celular-pc.md) | Sincronização entre o celular e o PC por uma pasta (banco 11) | Aceita |
+| [0044](0044-drive-entregar-a-lista-nova.md) | Pedir ao Drive a lista nova antes de ler, e avisar quando faltam lotes | Aceita (esperando o teste no celular) |
