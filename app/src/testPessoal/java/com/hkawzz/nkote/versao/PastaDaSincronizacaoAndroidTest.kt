@@ -31,6 +31,24 @@ class PastaDaSincronizacaoAndroidTest {
             @Volatile var buscou = false
             @Volatile var nuncaTermina = false
             @Volatile var consultas = 0
+            /** v0.11.3: o Drive real muitas vezes responde a lista guardada SEM marcar EXTRA_LOADING. */
+            @Volatile var semCarregando = false
+            /** O que o refresh faz: "false" (recusa), "erro" (lança) ou "busca" (aceita, busca e avisa). */
+            @Volatile var refresh = "false"
+            val pedidos = java.util.concurrent.CopyOnWriteArrayList<String>()
+        }
+
+        override fun refresh(uri: Uri, extras: Bundle?, cancellationSignal: android.os.CancellationSignal?): Boolean {
+            pedidos += uri.toString()
+            return when (refresh) {
+                "erro" -> throw IllegalStateException("provedor sem refresh")
+                "busca" -> {
+                    val resolver = context!!.contentResolver
+                    Thread { Thread.sleep(100); buscou = true; resolver.notifyChange(uri, null) }.start()
+                    true
+                }
+                else -> false
+            }
         }
 
         private val pastas = mapOf("raiz" to listOf("sync" to "NKote-Sync"), "sync" to listOf("lotes" to "lotes"), "lotes" to listOf("pc1" to "pc-1"))
@@ -49,6 +67,7 @@ class PastaDaSincronizacaoAndroidTest {
                 c.addRow(arrayOf<Any>("l2", "lote-000002.json", "application/json", 2L))
                 return c
             }
+            if (semCarregando) return c
             // Como o Drive: responde já com a lista guardada e busca a nova em segundo plano.
             c.extras = Bundle().apply { putBoolean(DocumentsContract.EXTRA_LOADING, true) }
             if (!nuncaTermina) {
@@ -65,9 +84,64 @@ class PastaDaSincronizacaoAndroidTest {
 
     private val arvore = DocumentsContract.buildTreeDocumentUri("teste.drive", "raiz").toString()
 
-    private fun montar(nuncaTermina: Boolean = false) {
+    private fun montar(nuncaTermina: Boolean = false, semCarregando: Boolean = false, refresh: String = "false") {
         DriveFalso.buscou = false; DriveFalso.nuncaTermina = nuncaTermina; DriveFalso.consultas = 0
+        DriveFalso.semCarregando = semCarregando; DriveFalso.refresh = refresh; DriveFalso.pedidos.clear()
         Robolectric.setupContentProvider(DriveFalso::class.java, "teste.drive")
+    }
+
+    private fun pasta(esperaMs: Long = 5_000) = PastaDaSincronizacaoAndroid(ApplicationProvider.getApplicationContext(), arvore, esperaMs = esperaMs)
+
+    @Test
+    fun `v0113 Drive que so entrega a lista nova quando pedem - o pedido traz o lote novo`() = runBlocking {
+        montar(semCarregando = true, refresh = "busca")
+        assertEquals(listOf("lote-000001.json", "lote-000002.json"), pasta().listar("lotes/pc-1"))
+        assertTrue(DriveFalso.pedidos.isNotEmpty())
+    }
+
+    @Test
+    fun `v0113 refresh recusado - listagem igual a de antes`() = runBlocking {
+        montar(semCarregando = true, refresh = "false")
+        assertEquals(listOf("lote-000001.json"), pasta().listar("lotes/pc-1"))
+        assertTrue("pediu", DriveFalso.pedidos.isNotEmpty())
+    }
+
+    @Test
+    fun `v0113 refresh que lanca erro - listagem igual a de antes e sem falhar`() = runBlocking {
+        montar(semCarregando = true, refresh = "erro")
+        val p = pasta()
+        assertEquals(listOf("lote-000001.json"), p.listar("lotes/pc-1"))
+        assertEquals(listOf("pc-1"), p.listar("lotes"))
+        assertEquals(null, p.pedirListaNova("pc1").aceito)
+    }
+
+    @Test
+    fun `v0113 um pedido por pasta em cada sincronizacao`() = runBlocking {
+        montar(semCarregando = true, refresh = "false")
+        val p = pasta()
+        p.comecarRodada()
+        p.listar("lotes/pc-1"); p.listar("lotes/pc-1")
+        val naPrimeira = DriveFalso.pedidos.size
+        assertTrue(naPrimeira > 0)
+        p.comecarRodada()
+        p.listar("lotes/pc-1")
+        assertEquals(naPrimeira * 2, DriveFalso.pedidos.size)
+    }
+
+    @Test
+    fun `v0113 resumo do Testar pasta`() {
+        val aceito = PastaDaSincronizacaoAndroid.PedidoDeListaNova(true, avisou = true)
+        val recusado = PastaDaSincronizacaoAndroid.PedidoDeListaNova(false, avisou = false)
+        val antes = listOf("NKote-Sync/lotes/pc-1/lote-000001.json")
+        val depois = antes + "NKote-Sync/lotes/pc-1/lote-000002.json"
+        assertEquals(
+            "Pedido de lista nova ao Drive (2 pasta(s)): aceito em 1; o Drive avisou que terminou em 1. A lista mudou depois do pedido: apareceu lote-000002.json.",
+            PastaDaSincronizacaoAndroid.resumoDosPedidos(listOf(aceito, recusado), antes, depois),
+        )
+        assertEquals(
+            "Pedido de lista nova ao Drive (1 pasta(s)): o Drive não aceitou (respondeu false). A lista não mudou depois do pedido.",
+            PastaDaSincronizacaoAndroid.resumoDosPedidos(listOf(recusado), antes, antes),
+        )
     }
 
     @Test

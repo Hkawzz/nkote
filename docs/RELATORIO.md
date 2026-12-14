@@ -6,7 +6,8 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
-| v0.11.2 | 10/12/2026 | Correção da sincronização: o celular espera o Drive trazer a lista nova (acabou o "um atrás") | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.2) |
+| v0.11.3 | 14/12/2026 | O celular pede ao Drive a lista nova antes de ler e avisa quando faltam arquivos do PC (inclui a 0.11.2; PC 0.2.4) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.3) |
+| v0.11.2 | 10/12/2026 | Não publicada (entrou na v0.11.3): o celular sincroniza logo depois de cada lançamento e espera o Drive quando ele avisa que está carregando | — |
 | v0.11.1 | 10/12/2026 | Correção da sincronização: as duas pastas "lotes" que o Drive criou valem como uma só (PC 0.2.1) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.1) |
 | v0.11.0 | 10/12/2026 | Banco 11 e sincronização entre o celular e o PC pela pasta do Drive (versão pessoal); app de PC 0.2.0 lança, paga e edita | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.0) |
 | v0.10.1 | 10/12/2026 | O APK do GitHub passa a ser a versão play (sem notificações nem PC), por causa do bloqueio do Play Protect | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.1) |
@@ -26,7 +27,38 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
-## v0.11.2 - "Um atrás"
+## v0.11.3 - O Drive do celular não entregava a lista nova
+
+**O que aconteceu (13/12/2026):** o que era lançado no celular chegava ao PC, mas o que era lançado no PC não chegava ao celular.
+- O PC gravava os lotes certos na hora. Exemplo: às 19:49, o `lote-000008` do PC, com uma despesa de teste.
+- O teste do dono mostrou a causa: abrindo a pasta `NKote-Sync/lotes/pc-…` no app Google Drive do celular e depois tocando em "Sincronizar agora", o lançamento chegava. Sem abrir o Drive, não chegava.
+
+**Causa:** o app Google Drive responde à listagem de uma pasta com a lista que tem guardada. Ele só busca a lista nova quando alguém abre a pasta no próprio app. Quase sempre nem avisa que está carregando, então a espera da v0.11.2 não ajudava. O celular achava que o lote não existia e parava sem avisar.
+
+**Correção (ADR 0044):**
+- **Celular, antes de listar:** pede ao Drive a lista nova (`ContentResolver.refresh`, o mesmo pedido de "puxar para atualizar" do app Arquivos).
+  - É um pedido por pasta em cada sincronização. Gravar não pede nada.
+  - Se o Drive aceitar, o celular espera ele avisar que terminou (até 15 s). Se recusar ou der erro, tudo segue como antes.
+- **Os dois aparelhos (`:nucleo`):** se a lista mostra um lote mais novo, mas o esperado não chegou, aparece a mensagem "Faltam arquivos do PC; o Drive do celular ainda não os entregou". Nenhum lote é pulado.
+- **Tela "Sincronizar com o PC":**
+  - nova linha "Último lote recebido do PC: N, de dd/MM HH:mm";
+  - o "Testar pasta" mostra o último arquivo do PC que o celular enxerga e se o Drive aceitou o pedido e trouxe algo novo.
+- **PC 0.2.4** (repositório privado): o mesmo aviso aparece na dica do selo e no registro. Os outros itens do briefing para o PC (não travar calado, limite de 60 s, selo honesto, `registro.log`, um NKote por vez) já tinham entrado na 0.2.3.
+
+**Testes:**
+- `SincronizacaoTest`: o lote do meio ainda não entregue gera o aviso e nada é pulado; quando ele chega, entram os dois.
+- `PastaDaSincronizacaoAndroidTest`, com um provedor falso:
+  - o Drive que só entrega a lista nova quando pedem;
+  - `refresh` que devolve `false` ou lança erro dá a mesma listagem de antes;
+  - um pedido por pasta em cada sincronização.
+- `SincronizacaoDoPcTest`: o aviso aparece na dica do selo e no registro.
+- Todos os testes existentes e as conferências da versão play continuam passando.
+
+**Em aberto:** só o celular do dono responde se o Drive atende o pedido. O "Testar pasta" mostra isso, e o resultado vai para a ADR 0044. Se o Drive não atender, as alternativas (Syncthing ou a API do Drive com login) ficam para o dono decidir.
+
+---
+
+## v0.11.2 - "Um atrás" (não publicada; entrou na v0.11.3)
 
 **O que aconteceu:** com a v0.11.1, a sincronização funcionava com um lançamento de atraso. Fazer o segundo trazia o primeiro, fazer o terceiro trazia o segundo. Na pasta estava tudo certo: cada lote chegava na hora, com o lançamento novo.
 

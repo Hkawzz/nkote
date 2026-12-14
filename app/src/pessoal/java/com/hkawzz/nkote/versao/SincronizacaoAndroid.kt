@@ -63,6 +63,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -108,6 +109,7 @@ class PastaDaSincronizacaoAndroid(
             cr.registerContentObserver(uri, true, observador)
             try {
                 val c = cr.query(uri, colunas, null, null, null) ?: return null
+                c.notificationUri?.let { avisosDaPasta[uri] = it }
                 val carregando = c.extras?.getBoolean(DocumentsContract.EXTRA_LOADING, false) == true
                 if (!carregando || tentativa >= TENTATIVAS) return c.use(ler)
                 val alvo = c.notificationUri
@@ -118,6 +120,52 @@ class PastaDaSincronizacaoAndroid(
                 cr.unregisterContentObserver(observador)
             }
             tentativa++
+        }
+    }
+
+    /** O resultado de um pedido de lista nova: [aceito] null = o provedor lançou um erro ([erro]). */
+    data class PedidoDeListaNova(val aceito: Boolean?, val avisou: Boolean, val erro: String? = null)
+
+    /** A URI que o provedor avisa quando a lista de uma pasta muda (vem de cada listagem). */
+    private val avisosDaPasta = ConcurrentHashMap<Uri, Uri>()
+    /** As pastas que já receberam o pedido de lista nova nesta sincronização (um por pasta, não um por leitura). */
+    private val pedidasNaRodada: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+    override suspend fun comecarRodada() = pedidasNaRodada.clear()
+
+    /**
+     * v0.11.3: o app do Google Drive responde à listagem com a lista que tem guardada e muitas vezes nem
+     * marca EXTRA_LOADING: a lista nova só vinha quando alguém abria a pasta no app do Drive. Antes de
+     * listar, pede ao provedor a lista nova com `ContentResolver.refresh` (o que o app Arquivos faz ao
+     * puxar a tela para baixo). Se ele aceitar, espera o aviso de que terminou (até [esperaMs]). Se
+     * recusar (false) ou lançar um erro, segue como antes. Nunca falha por causa disso.
+     */
+    fun pedirListaNova(id: String): PedidoDeListaNova {
+        val filhosUri = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, id)
+        val aviso = CountDownLatch(1)
+        val observador = object : ContentObserver(null) {
+            override fun onChange(selfChange: Boolean) = aviso.countDown()
+        }
+        var erro: String? = null
+        fun tentar(uri: Uri) = try {
+            cr.refresh(uri, null, null)
+        } catch (e: Exception) {
+            erro = e.message ?: e.javaClass.simpleName
+            false
+        }
+        return try {
+            // Registrado ANTES do pedido, para não perder um aviso que chegue logo.
+            listOfNotNull(filhosUri, docUri(id), avisosDaPasta[filhosUri]).distinct().forEach { cr.registerContentObserver(it, true, observador) }
+            val aceito = tentar(docUri(id)) || tentar(filhosUri)
+            when {
+                aceito -> PedidoDeListaNova(true, avisou = aviso.await(esperaMs, TimeUnit.MILLISECONDS))
+                erro != null -> PedidoDeListaNova(null, avisou = false, erro = erro)
+                else -> PedidoDeListaNova(false, avisou = false)
+            }
+        } catch (e: Exception) {
+            PedidoDeListaNova(null, avisou = false, erro = e.message ?: e.javaClass.simpleName)
+        } finally {
+            runCatching { cr.unregisterContentObserver(observador) }
         }
     }
 
@@ -155,7 +203,11 @@ class PastaDaSincronizacaoAndroid(
     private fun partes(caminho: String) = caminho.split('/').filter { it.isNotEmpty() }
 
     override suspend fun listar(caminho: String): List<String> = withContext(Dispatchers.IO) {
-        pastas(partes(caminho)).flatMap { id -> filhos(id).map { it.nome } }.filterNot { it.endsWith(".tmp") }.distinct().sorted()
+        val ids = pastas(partes(caminho))
+        // v0.11.3: só a pasta listada recebe o pedido (lotes e as dos aparelhos), uma vez por sincronização.
+        // Gravar não pede nada: o envio não espera o Drive.
+        ids.filter { pedidasNaRodada.add(it) }.forEach { pedirListaNova(it) }
+        ids.flatMap { id -> filhos(id).map { it.nome } }.filterNot { it.endsWith(".tmp") }.distinct().sorted()
     }
 
     override suspend fun ler(caminho: String): ByteArray? = withContext(Dispatchers.IO) {
@@ -195,8 +247,29 @@ class PastaDaSincronizacaoAndroid(
         if (cr.persistedUriPermissions.none { it.uri == arvore && it.isReadPermission }) {
             return "O app não tem mais a permissão desta pasta. Toque em \"Trocar pasta\" e escolha-a de novo."
         }
-        data class Arquivo(val caminho: String, val modificado: Long)
+        val antes = varrerTudo()
+        // v0.11.3: a mesma leitura de novo, depois de pedir ao Drive a lista nova de NKote-Sync, lotes e
+        // das pastas dos aparelhos. Mostra se o Drive aceitou o pedido e se a lista mudou (ADR 0044).
+        val pedidos = antes.pastasDaSync.map { pedirListaNova(it) }
+        val depois = varrerTudo()
+        val noSync = depois.arquivos.count { it.caminho.startsWith("$RAIZ/") }
+        val maisNovo = depois.arquivos.filter { it.modificado > 0 }.maxByOrNull { it.modificado }
+        buildString {
+            append("Pasta lida sem problemas: ${depois.arquivos.size} arquivo(s)")
+            append(if (depois.temSync) ", $noSync em NKote-Sync." else ". A subpasta NKote-Sync ainda não existe (ela é criada ao ligar).")
+            maisNovo?.let { append("\nO mais novo: ${it.caminho}, de ${Formatos.dataHora(it.modificado)}.") }
+            ultimoLoteDoPc(depois.arquivos)?.let { append("\nÚltimo arquivo do PC que o celular enxerga: ${it.caminho.substringAfterLast('/').removeSuffix(".json")}, de ${Formatos.dataHora(it.modificado)}.") }
+            if (pedidos.isNotEmpty()) append("\n").append(resumoDosPedidos(pedidos, antes.arquivos.map { it.caminho }, depois.arquivos.map { it.caminho }))
+        }
+    }.getOrElse { "Não foi possível ler a pasta: ${it.message ?: it.javaClass.simpleName}. Toque em \"Trocar pasta\" e escolha-a de novo." }
+
+    private data class Arquivo(val caminho: String, val modificado: Long)
+    private class Varredura(val arquivos: List<Arquivo>, val temSync: Boolean, val pastasDaSync: List<String>)
+
+    /** Lista a pasta escolhida, NKote-Sync (até as pastas dos aparelhos) e NKote-PC. Só lê. */
+    private fun varrerTudo(): Varredura {
         val arquivos = mutableListOf<Arquivo>()
+        val pastasDaSync = mutableListOf<String>()
         var temSync = false
         fun varrer(id: String, prefixo: String, nivel: Int) {
             val uri = DocumentsContract.buildChildDocumentsUriUsingTree(arvore, id)
@@ -208,8 +281,15 @@ class PastaDaSincronizacaoAndroid(
                 while (it.moveToNext()) {
                     val nome = it.getString(1) ?: continue
                     if (it.getString(2) == DocumentsContract.Document.MIME_TYPE_DIR) {
-                        if (nivel == 0 && mesmoNomeDePasta(nome, RAIZ)) temSync = true
-                        if (nivel < 3 && (nivel > 0 || mesmoNomeDePasta(nome, RAIZ) || nome == "NKote-PC")) varrer(it.getString(0), "$prefixo$nome/", nivel + 1)
+                        val ehSync = nivel == 0 && mesmoNomeDePasta(nome, RAIZ)
+                        if (ehSync) temSync = true
+                        // NKote-Sync, lotes e as pastas dos aparelhos (as que a sincronização lista).
+                        val niveis = prefixo.split('/').filter { n -> n.isNotEmpty() }
+                        val daSync = ehSync ||
+                            (nivel == 1 && mesmoNomeDePasta(niveis[0], RAIZ) && mesmoNomeDePasta(nome, Sincronizador.LOTES)) ||
+                            (nivel == 2 && mesmoNomeDePasta(niveis[0], RAIZ) && mesmoNomeDePasta(niveis[1], Sincronizador.LOTES))
+                        if (daSync) pastasDaSync += it.getString(0)
+                        if (nivel < 3 && (nivel > 0 || ehSync || nome == "NKote-PC")) varrer(it.getString(0), "$prefixo$nome/", nivel + 1)
                     } else if (!nome.endsWith(".tmp")) {
                         arquivos += Arquivo(prefixo + nome, if (it.isNull(3)) 0 else it.getLong(3))
                     }
@@ -217,19 +297,38 @@ class PastaDaSincronizacaoAndroid(
             } ?: error("a pasta não respondeu")
         }
         varrer(DocumentsContract.getTreeDocumentId(arvore), "", 0)
-        val noSync = arquivos.count { it.caminho.startsWith("$RAIZ/") }
-        val maisNovo = arquivos.filter { it.modificado > 0 }.maxByOrNull { it.modificado }
-        buildString {
-            append("Pasta lida sem problemas: ${arquivos.size} arquivo(s)")
-            append(if (temSync) ", $noSync em NKote-Sync." else ". A subpasta NKote-Sync ainda não existe (ela é criada ao ligar).")
-            maisNovo?.let { append("\nO mais novo: ${it.caminho}, de ${Formatos.dataHora(it.modificado)}.") }
-        }
-    }.getOrElse { "Não foi possível ler a pasta: ${it.message ?: it.javaClass.simpleName}. Toque em \"Trocar pasta\" e escolha-a de novo." }
+        return Varredura(arquivos, temSync, pastasDaSync)
+    }
+
+    /** O lote de número mais alto em NKote-Sync/lotes/pc-…/ que o celular enxerga. */
+    private fun ultimoLoteDoPc(arquivos: List<Arquivo>): Arquivo? = arquivos.mapNotNull { a ->
+        val p = a.caminho.split('/')
+        val seq = p.getOrNull(3)?.let(Sincronizador::seqDoNome)
+        if (p.size == 4 && seq != null && mesmoNomeDePasta(p[0], RAIZ) && mesmoNomeDePasta(p[1], Sincronizador.LOTES) && p[2].startsWith("pc")) a to seq else null
+    }.maxByOrNull { it.second }?.first
 
     companion object {
         const val RAIZ = "NKote-Sync"
         /** Quantas vezes perguntar de novo uma listagem que veio "carregando". */
         const val TENTATIVAS = 3
+
+        /** "Testar pasta": o que o Drive fez com o pedido de lista nova e se a lista mudou (para a ADR 0044). */
+        fun resumoDosPedidos(pedidos: List<PedidoDeListaNova>, antes: List<String>, depois: List<String>): String {
+            val aceitos = pedidos.count { it.aceito == true }
+            val erro = pedidos.firstNotNullOfOrNull { it.erro }
+            val novos = (depois - antes.toSet()).map { it.substringAfterLast('/') }
+            return buildString {
+                append("Pedido de lista nova ao Drive (${pedidos.size} pasta(s)): ")
+                append(
+                    when {
+                        aceitos > 0 -> "aceito em $aceitos; o Drive avisou que terminou em ${pedidos.count { it.avisou }}."
+                        erro != null -> "o Drive deu erro ($erro)."
+                        else -> "o Drive não aceitou (respondeu false)."
+                    },
+                )
+                append(if (novos.isEmpty()) " A lista não mudou depois do pedido." else " A lista mudou depois do pedido: apareceu ${novos.take(5).joinToString()}.")
+            }
+        }
     }
 }
 
@@ -315,6 +414,7 @@ fun SecaoSincronizacaoPessoal() {
     val container = LocalContainer.current
     val escopo = rememberCoroutineScope()
     val estado by container.banco.estadoDaSincronizacaoDao().observar().collectAsState(initial = null)
+    val dispositivos by container.banco.estadoDaSincronizacaoDao().observarDispositivos().collectAsState(initial = emptyList())
     var versao by remember { mutableIntStateOf(0) }
     var rodando by remember { mutableStateOf(false) }
     var mensagem by remember { mutableStateOf<String?>(null) }
@@ -370,6 +470,12 @@ fun SecaoSincronizacaoPessoal() {
                     else -> (e.ultimaSincronizacaoEm?.let { "Última sincronização: ${Formatos.dataHora(it)}" } ?: "Ainda não sincronizou.") to VerdeEntrada
                 }
                 Text(texto, style = MaterialTheme.typography.bodySmall, color = cor)
+                // v0.11.3: dá para ver na hora se o que foi lançado no PC chegou.
+                val doPc = dispositivos.filter { it.dispositivoId != e.dispositivoId && it.dispositivoId.startsWith("pc") && it.ultimoSeqAplicado > 0 }.maxByOrNull { it.atualizadoEm }
+                Text(
+                    doPc?.let { "Último lote recebido do PC: ${it.ultimoSeqAplicado}, de ${Formatos.dataHora(it.atualizadoEm)}." } ?: "Nenhum lote recebido do PC ainda.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
                 if (e.ultimoResultado == "OK" && e.ultimaMensagem != null) Text(e.ultimaMensagem!!, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 for (a in Sincronizador.lerAvisos(e)) {
                     Text("Atenção: depois de sincronizar, ${a.nome} ficou com ${Dinheiro.formatar(a.saldo)}. Confira os lançamentos dos dois aparelhos.", style = MaterialTheme.typography.bodySmall, color = Amarelo)

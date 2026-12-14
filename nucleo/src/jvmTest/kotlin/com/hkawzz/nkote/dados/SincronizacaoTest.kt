@@ -28,6 +28,10 @@ class SincronizacaoTest {
     /** Uma pasta que pode "cair" (simula o Drive sem responder). */
     class PastaQueFalha(private val real: PastaDeSincronizacao) : PastaDeSincronizacao by real {
         var fora = false
+        /** Arquivos que o "Drive deste aparelho" ainda não entregou (caminhos completos). */
+        val escondidos = mutableSetOf<String>()
+        override suspend fun listar(caminho: String) = real.listar(caminho).filter { "$caminho/$it" !in escondidos }
+        override suspend fun ler(caminho: String) = if (caminho in escondidos) null else real.ler(caminho)
         override suspend fun gravar(caminho: String, bytes: ByteArray) {
             if (fora) error("sem conexão")
             real.gravar(caminho, bytes)
@@ -170,6 +174,41 @@ class SincronizacaoTest {
         arquivo.writeBytes(inteiro) // o Drive terminou de baixar
         assertTrue(ok(sp.sincronizar()).aplicados > 0)
         assertIguais()
+    }
+
+    @Test
+    fun `lote do meio ainda nao entregue pelo Drive avisa e espera sem pular`() = runBlocking {
+        val pix = conta(celular, "Pix Banco")
+        ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 100, pix, null, null, "Primeiro")))
+        ok(sc.sincronizar())
+        assertEquals(null, ok(sp.sincronizar()).mensagem)
+        ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 200, pix, null, null, "Segundo")))
+        ok(sc.sincronizar())
+        ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 300, pix, null, null, "Terceiro")))
+        ok(sc.sincronizar())
+        val celularId = celular.estadoDaSincronizacaoDao().buscar()!!.dispositivoId
+        // O Drive do PC mostra o lote 3, mas ainda não entregou o 2.
+        pasta.escondidos += Sincronizador.caminhoDoLote(celularId, 2)
+        val r = ok(sp.sincronizar())
+        assertEquals(0, r.aplicados)
+        assertEquals("Faltam arquivos do celular; o Drive do PC ainda não os entregou.", r.mensagem)
+        assertEquals(r.mensagem, pc.estadoDaSincronizacaoDao().buscar()!!.ultimaMensagem)
+        assertEquals(1L, pc.estadoDaSincronizacaoDao().dispositivo(celularId)!!.ultimoSeqAplicado)
+        assertTrue(pc.sincronizacaoDao().movimentacoes().none { it.descricao == "Segundo" || it.descricao == "Terceiro" })
+        // Chegou: aplica o 2 e o 3, e o aviso some.
+        pasta.escondidos.clear()
+        val depois = ok(sp.sincronizar())
+        assertEquals(null, depois.mensagem)
+        assertEquals(3L, pc.estadoDaSincronizacaoDao().dispositivo(celularId)!!.ultimoSeqAplicado)
+        assertIguais()
+    }
+
+    @Test
+    fun `numero do lote pelo nome e texto do aviso`() {
+        assertEquals(9L, Sincronizador.seqDoNome("lote-000009.json"))
+        assertEquals(null, Sincronizador.seqDoNome("lote-000009.json.tmp"))
+        assertEquals(null, Sincronizador.seqDoNome("LEIA-ME.txt"))
+        assertEquals("Faltam arquivos do PC; o Drive do celular ainda não os entregou.", Sincronizador.faltamArquivos("pc-b67d9a02", "celular-1a2b3c4d"))
     }
 
     @Test

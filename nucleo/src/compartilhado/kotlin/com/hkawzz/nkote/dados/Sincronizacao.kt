@@ -50,6 +50,12 @@ interface PastaDeSincronizacao {
      * uma que já existe.
      */
     suspend fun gravar(caminho: String, bytes: ByteArray)
+
+    /**
+     * v0.11.3: chamado no começo de cada sincronização. No celular, cada pasta listada pede ao Drive a
+     * lista nova uma vez por sincronização (e não uma vez por leitura). No disco do PC não faz nada.
+     */
+    suspend fun comecarRodada() {}
 }
 
 /** "lotes", "lotes (1)", "lotes (2)"… valem como a mesma pasta "lotes" (cópias criadas pelo Drive). */
@@ -205,6 +211,7 @@ class Sincronizador(
         val inicial = estado.buscar() ?: return@withLock Resultado(Situacao.DESLIGADA)
         (relogio as? RelogioDaSincronizacao)?.viu(dao.maiorAtualizadoEm() ?: 0)
         val resultado = try {
+            pasta.comecarRodada()
             val enviados = enviar()
             receber(inicial).copy(enviados = enviados)
         } catch (e: Exception) {
@@ -264,8 +271,16 @@ class Sincronizador(
         // Só as pastas dos aparelhos (o LEIA-ME e outros arquivos soltos têm ponto no nome).
         for (outro in pasta.listar(LOTES).filter { it != e.dispositivoId && '.' !in it }.sorted()) {
             var seq = (estado.dispositivo(outro)?.ultimoSeqAplicado ?: 0) + 1
+            // v0.11.3: a lista da pasta do aparelho vem antes de ler. No celular, listar é o que pede ao Drive
+            // a lista nova; e o maior número visível diz se falta algum lote no meio.
+            val maiorVisivel = pasta.listar("$LOTES/$outro").mapNotNull(::seqDoNome).maxOrNull() ?: 0
             while (true) {
-                val bytes = pasta.ler(caminhoDoLote(outro, seq)) ?: break
+                val bytes = pasta.ler(caminhoDoLote(outro, seq))
+                if (bytes == null) {
+                    // O Drive mostra um lote mais novo, mas não entregou o esperado: espera, sem pular nenhum.
+                    if (maiorVisivel > seq) mensagens += faltamArquivos(outro, e.dispositivoId)
+                    break
+                }
                 val lote = runCatching { json.decodeFromString(Lote.serializer(), bytes.toString(Charsets.UTF_8)) }.getOrNull()
                 if (lote == null || lote.dispositivoId != outro || lote.seq != seq) {
                     // Incompleto (o Drive ainda baixando) ou estragado: fica para a próxima vez, nunca é apagado.
@@ -351,6 +366,18 @@ class Sincronizador(
         val json = Json { encodeDefaults = true; ignoreUnknownKeys = true }
 
         fun caminhoDoLote(dispositivoId: String, seq: Long) = "$LOTES/$dispositivoId/lote-${seq.toString().padStart(6, '0')}.json"
+
+        private val NOME_DO_LOTE = Regex("""lote-(\d+)\.json""")
+
+        /** "lote-000009.json" → 9; outro nome (temporário, LEIA-ME) → null. */
+        fun seqDoNome(nome: String): Long? = NOME_DO_LOTE.matchEntire(nome)?.groupValues?.get(1)?.toLongOrNull()
+
+        /** "celular-1a2b" → "celular", "pc-b67d" → "PC". */
+        fun nomeDoAparelho(dispositivoId: String) = if (dispositivoId.startsWith("pc")) "PC" else if (dispositivoId.startsWith("celular")) "celular" else dispositivoId
+
+        /** v0.11.3: o Drive deste aparelho mostra um lote mais novo do outro, mas ainda não entregou o anterior. */
+        fun faltamArquivos(outro: String, eu: String) =
+            "Faltam arquivos do ${nomeDoAparelho(outro)}; o Drive do ${nomeDoAparelho(eu)} ainda não os entregou."
 
         fun lerAvisos(e: SincronizacaoEntidade?): List<AvisoDeSaldo> =
             e?.avisos?.let { runCatching { json.decodeFromString(ListSerializer(AvisoDeSaldo.serializer()), it) }.getOrNull() }.orEmpty()
