@@ -72,4 +72,5 @@ fun MovimentacaoEntidade.paraDominio() = Movimentacao(
     contaDestinoId = contaDestinoId,
     categoriaId = categoriaId,
     descricao = descricao,
+    hora = com.hkawzz.nkote.dominio.Horas.deMinutos(hora),
 )

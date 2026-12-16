@@ -111,7 +111,8 @@ fun LinhaMovimentacao(
 ) {
     NkListItem(
         titulo = tituloDaMovimentacao(m, visao),
-        subtitulo = detalheDaMovimentacao(m, visao),
+        // v0.12 (ADR 0045): a hora, quando há, vem antes da conta ("14:32 · Mercado · Pix").
+        subtitulo = listOfNotNull(m.hora?.let { com.hkawzz.nkote.dominio.Horas.formatar(it) }, detalheDaMovimentacao(m, visao)).joinToString(" · "),
         // v0.4: entradas e despesas mostram o ícone da categoria; transferências e ajustes, o da conta.
         inicio = {
             val conta = visao.conta(m.contaId)

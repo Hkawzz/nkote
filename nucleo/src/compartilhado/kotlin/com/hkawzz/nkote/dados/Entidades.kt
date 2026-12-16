@@ -96,6 +96,12 @@ data class MovimentacaoEntidade(
     val criadoEm: Long,
     val atualizadoEm: Long,
     val excluidoEm: Long?,
+    /**
+     * v0.12 (banco 12, ADR 0045): a hora do lançamento, em minutos desde a meia-noite
+     * (0 a 1439), no horário local. Vazia = sem hora (as que já existiam antes da v0.12, ou
+     * apagada pela pessoa). Só mostra e ordena: nenhum cálculo usa a hora.
+     */
+    val hora: Int? = null,
 )
 
 /**

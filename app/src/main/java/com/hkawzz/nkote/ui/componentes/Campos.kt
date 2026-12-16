@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DateRange
+import androidx.compose.material.icons.materialIcon
+import androidx.compose.material.icons.materialPath
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
@@ -152,6 +154,72 @@ fun CampoData(rotulo: String, data: LocalDate, aoMudar: (LocalDate) -> Unit, mod
         ) {
             DatePicker(state = estado)
         }
+    }
+}
+
+/**
+ * v0.12 (ADR 0045): campo de hora (opcional). Abre o relógio de 24 horas do Material; "Sem hora"
+ * apaga. Vazio aparece como "Sem hora".
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CampoHora(rotulo: String, hora: java.time.LocalTime?, aoMudar: (java.time.LocalTime?) -> Unit, modifier: Modifier = Modifier) {
+    var aberto by remember { mutableStateOf(false) }
+    CampoClicavel(
+        rotulo = rotulo,
+        valor = hora?.let { com.hkawzz.nkote.dominio.Horas.formatar(it) } ?: "Sem hora",
+        icone = { Icon(IconeRelogio, contentDescription = null) },
+        aoClicar = { aberto = true },
+        modifier = modifier,
+    )
+    if (aberto) {
+        val inicial = hora ?: java.time.LocalTime.now()
+        val estado = androidx.compose.material3.rememberTimePickerState(initialHour = inicial.hour, initialMinute = inicial.minute, is24Hour = true)
+        AlertDialog(
+            onDismissRequest = { aberto = false },
+            title = { Text(rotulo) },
+            text = { androidx.compose.material3.TimePicker(state = estado) },
+            confirmButton = {
+                TextButton(onClick = {
+                    aoMudar(java.time.LocalTime.of(estado.hour, estado.minute))
+                    aberto = false
+                }) { Text("OK") }
+            },
+            dismissButton = {
+                Row {
+                    TextButton(onClick = { aoMudar(null); aberto = false }) { Text("Sem hora") }
+                    TextButton(onClick = { aberto = false }) { Text("Cancelar") }
+                }
+            },
+        )
+    }
+}
+
+/** Relógio simples (o conjunto básico de ícones não tem um). */
+private val IconeRelogio: androidx.compose.ui.graphics.vector.ImageVector by lazy {
+    materialIcon(name = "Nk.Relogio") {
+        materialPath {
+            // Aro: círculo de raio 9 com furo de raio 7.
+            moveTo(12f, 3f); arcToRelative(9f, 9f, 0f, true, true, 0f, 18f); arcToRelative(9f, 9f, 0f, true, true, 0f, -18f); close()
+            moveTo(12f, 5f); arcToRelative(7f, 7f, 0f, true, false, 0f, 14f); arcToRelative(7f, 7f, 0f, true, false, 0f, -14f); close()
+            // Ponteiros.
+            moveTo(11f, 7f); lineTo(13f, 7f); lineTo(13f, 11.6f); lineTo(16.2f, 13.4f); lineTo(15.2f, 15.1f); lineTo(11f, 12.7f); close()
+        }
+    }
+}
+
+/** v0.12: data e hora lado a lado (formulário de movimentação). */
+@Composable
+fun CampoDataEHora(
+    data: LocalDate,
+    aoMudarData: (LocalDate) -> Unit,
+    hora: java.time.LocalTime?,
+    aoMudarHora: (java.time.LocalTime?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(modifier.fillMaxWidth(), horizontalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(8.dp)) {
+        CampoData("Data", data, aoMudarData, Modifier.weight(1.5f))
+        CampoHora("Hora", hora, aoMudarHora, Modifier.weight(1f))
     }
 }
 

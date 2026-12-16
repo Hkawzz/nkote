@@ -17,6 +17,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
 
 /**
  * v0.11 (fase 2, portões 5.6): um "celular" e um "PC" fictícios, cada um com o seu banco, trocando
@@ -228,6 +229,48 @@ class SincronizacaoTest {
         assertEquals(futuro.toString(), arquivo.readText())
         arquivo.writeText(original) // atualizou o PC (aqui: o lote volta a ser da versão dele)
         ok(sp.sincronizar())
+        assertIguais()
+    }
+
+    /** v0.12 (banco 12, ADR 0045): a hora vai e volta nos lotes, e a edição da hora também. */
+    @Test
+    fun `lote 12 para 12 leva a hora`() = runBlocking {
+        val pix = conta(celular, "Pix Banco")
+        ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 1_234, pix, null, null, "Café da manhã com hora", hora = LocalTime.of(7, 45))))
+        ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 4_321, pix, null, null, "Sem hora")))
+        assertEquals(7 * 60 + 45, celular.sincronizacaoDao().movimentacoes().first { it.descricao == "Café da manhã com hora" }.hora)
+        assertTrue(celular.auditoriaDao().listarTodas().any { it.depois?.contains("\"hora\":465") == true })
+        ok(sc.sincronizar()); ok(sp.sincronizar())
+        assertEquals(7 * 60 + 45, pc.sincronizacaoDao().movimentacoes().first { it.descricao == "Café da manhã com hora" }.hora)
+        assertEquals(null, pc.sincronizacaoDao().movimentacoes().first { it.descricao == "Sem hora" }.hora)
+        // O PC corrige a hora de uma e apaga a da outra; o celular recebe as duas mudanças.
+        ok(p.movimentacoes.editar(p.movimentacoes.buscar(idDe(pc, "Café da manhã com hora"))!!.copy(hora = LocalTime.of(8, 5))))
+        ok(p.movimentacoes.editar(p.movimentacoes.buscar(idDe(pc, "Sem hora"))!!.copy(hora = LocalTime.of(22, 0))))
+        ok(sp.sincronizar()); ok(sc.sincronizar())
+        assertEquals(LocalTime.of(8, 5), c.movimentacoes.buscar(idDe(celular, "Café da manhã com hora"))!!.hora)
+        assertEquals(LocalTime.of(22, 0), c.movimentacoes.buscar(idDe(celular, "Sem hora"))!!.hora)
+        assertIguais()
+    }
+
+    /** v0.12: um aparelho que ainda está na v0.11 (banco 11) pausa diante de um lote 12 e não perde nada. */
+    @Test
+    fun `aparelho no banco 11 pausa diante de um lote 12 sem perder nada`() = runBlocking {
+        val pcNa11 = Sincronizador(pc, rp, pasta, versaoLocal = 11)
+        ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 900, conta(celular, "Pix Banco"), null, null, "Lanche com hora", hora = LocalTime.of(15, 30))))
+        ok(sc.sincronizar())
+        val celularId = celular.estadoDaSincronizacaoDao().buscar()!!.dispositivoId
+        val arquivo = File(raiz, "lotes/$celularId/lote-000001.json")
+        assertEquals(12, Json.decodeFromString(Lote.serializer(), arquivo.readText()).versaoBanco)
+        val antes = TabelasSincronizadas.todas.map { conteudo(it, pc) }
+        val bytes = arquivo.readBytes()
+        val r = pcNa11.sincronizar()
+        assertEquals(Sincronizador.Situacao.PAUSADA, r.situacao)
+        assertEquals(antes, TabelasSincronizadas.todas.map { conteudo(it, pc) })
+        assertTrue("o lote continua na pasta, intacto", bytes.contentEquals(arquivo.readBytes()))
+        assertEquals(0L, pc.estadoDaSincronizacaoDao().dispositivo(celularId)?.ultimoSeqAplicado ?: 0L)
+        // Atualizou para a 12: aplica tudo, com a hora.
+        ok(sp.sincronizar())
+        assertEquals(15 * 60 + 30, pc.sincronizacaoDao().movimentacoes().first { it.descricao == "Lanche com hora" }.hora)
         assertIguais()
     }
 

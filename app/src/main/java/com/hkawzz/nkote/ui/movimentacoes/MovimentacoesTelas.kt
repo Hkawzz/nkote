@@ -341,7 +341,7 @@ fun MovimentacaoFormTela(
                 TipoMovimentacao.ENTRADA, TipoMovimentacao.DESPESA -> {
                     CampoEscolha("Conta", opcoesDeConta(vm.contaId), vm.contaId, { vm.contaId = it })
                     CampoDinheiro("Valor", vm.valorTexto, { vm.valorTexto = it }, erro = vm.erroValor)
-                    CampoData("Data", vm.data, { vm.data = it })
+                    com.hkawzz.nkote.ui.componentes.CampoDataEHora(vm.data, { vm.data = it }, vm.hora, { vm.hora = it })
                     CampoEscolha(
                         "Categoria",
                         listOf(Opcao<String?>(null, "Sem categoria")) + opcoesCategoria.map { Opcao<String?>(it.valor, it.rotulo) },
@@ -355,7 +355,7 @@ fun MovimentacaoFormTela(
                     CampoEscolha("De (origem)", opcoesDeConta(vm.contaId), vm.contaId, { vm.contaId = it })
                     CampoEscolha("Para (destino)", opcoesDeConta(vm.contaDestinoId).filter { it.valor != vm.contaId }, vm.contaDestinoId, { vm.contaDestinoId = it })
                     CampoDinheiro("Valor", vm.valorTexto, { vm.valorTexto = it }, erro = vm.erroValor)
-                    CampoData("Data", vm.data, { vm.data = it })
+                    com.hkawzz.nkote.ui.componentes.CampoDataEHora(vm.data, { vm.data = it }, vm.hora, { vm.hora = it })
                     NkCampo("Descrição", vm.descricao, { vm.descricao = it }, ajuda = "Opcional")
                 }
                 TipoMovimentacao.AJUSTE -> {
@@ -400,7 +400,7 @@ fun MovimentacaoFormTela(
                             color = MaterialTheme.colorScheme.primary,
                         )
                     }
-                    CampoData("Data", vm.data, { vm.data = it })
+                    com.hkawzz.nkote.ui.componentes.CampoDataEHora(vm.data, { vm.data = it }, vm.hora, { vm.hora = it })
                     NkCampo("Motivo", vm.descricao, { vm.descricao = it }, ajuda = "Ex.: conferência com o extrato")
                 }
             }

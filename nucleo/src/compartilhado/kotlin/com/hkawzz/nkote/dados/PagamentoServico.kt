@@ -55,7 +55,10 @@ class PagamentoServico(
         data: LocalDate,
         valorPago: Long,
         classificacao: ClassificacaoDiferenca?,
+        /** v0.12 (ADR 0045): a hora das despesas (vazia = a de agora; a notificação manda a dela). */
+        hora: Int? = null,
     ): Resultado<String> = banco.transacaoConferida {
+        val horaDoPagamento = hora ?: relogio.horaAgora()
         val obrig = obrigacaoDao.buscar(obrigacaoId)?.takeIf { it.excluidoEm == null && it.canceladaEm == null }
             ?: return@transacaoConferida Resultado.Falha("Conta a pagar não encontrada.")
         // v0.4: parcelas de cartão/crediário são pagas por transferência, na tela do cartão (ADR 0015).
@@ -83,7 +86,7 @@ class PagamentoServico(
             val m = MovimentacaoEntidade(
                 id = relogio.novoId(), tipo = TipoMovimentacao.DESPESA.name, data = data.toString(),
                 valorCentavos = valor, contaId = conta.id, contaDestinoId = null, categoriaId = categoriaId,
-                descricao = descricao, criadoEm = agora, atualizadoEm = agora, excluidoEm = null,
+                descricao = descricao, criadoEm = agora, atualizadoEm = agora, excluidoEm = null, hora = horaDoPagamento,
             )
             movDao.inserir(m)
             auditor.registrar(

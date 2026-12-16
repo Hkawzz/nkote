@@ -13,6 +13,9 @@ interface Relogio {
     fun hoje(): LocalDate
 
     fun novoId(): String
+
+    /** v0.12 (ADR 0045): a hora de agora, em minutos desde a meia-noite, no fuso do aparelho. */
+    fun horaAgora(): Int = java.time.Instant.ofEpochMilli(agora()).atZone(ZoneId.systemDefault()).toLocalTime().let { it.hour * 60 + it.minute }
 }
 
 object RelogioDoSistema : Relogio {

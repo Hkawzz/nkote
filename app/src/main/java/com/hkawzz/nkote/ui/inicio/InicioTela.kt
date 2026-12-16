@@ -400,7 +400,7 @@ private fun UltimasMovimentacoes(v: VisaoFinanceira, hoje: LocalDate, aoAbrir: (
             for (m in movs) {
                 NkListItem(
                     titulo = tituloDaMovimentacao(m, v),
-                    subtitulo = linhaDeApoio(m, v),
+                    subtitulo = listOfNotNull(m.hora?.let { com.hkawzz.nkote.dominio.Horas.formatar(it) }, linhaDeApoio(m, v)).joinToString(" · "),
                     inicio = {
                         when {
                             m.tipo.temCategoria -> IconeDaCategoria(v.categoria(m.categoriaId))

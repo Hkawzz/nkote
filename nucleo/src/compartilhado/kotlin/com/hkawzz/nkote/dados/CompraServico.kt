@@ -128,6 +128,8 @@ class CompraServico(
             val despesa = MovimentacaoEntidade(
                 relogio.novoId(), TipoMovimentacao.DESPESA.name, n.dataCompra.toString(), n.valorTotal, conta.id, null, n.categoriaId,
                 descricao, agora, agora, null,
+                // v0.12 (ADR 0045): a hora de agora; a compra anterior ao app é histórica e fica sem hora.
+                hora = if (n.anteriorAoApp) null else relogio.horaAgora(),
             )
             movDao.inserir(despesa)
             auditor.registrar(grupo, Operacao.CRIACAO, Auditor.MOVIMENTACAO, despesa.id,

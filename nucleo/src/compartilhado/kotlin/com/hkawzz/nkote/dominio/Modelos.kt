@@ -125,7 +125,40 @@ data class Movimentacao(
     val categoriaId: String? = null,
     /** Descrição livre. No ajuste, é o motivo. */
     val descricao: String = "",
+    /** v0.12 (ADR 0045): a hora do lançamento (vazia = sem hora). Só mostra e ordena. */
+    val hora: java.time.LocalTime? = null,
 )
+
+/** v0.12 (ADR 0045): a hora guardada em minutos desde a meia-noite (0 a 1439). */
+object Horas {
+    fun paraMinutos(h: java.time.LocalTime?): Int? = h?.let { it.hour * 60 + it.minute }
+    fun deMinutos(m: Int?): java.time.LocalTime? = m?.takeIf { it in 0..1439 }?.let { java.time.LocalTime.of(it / 60, it % 60) }
+    /** "14:32". */
+    fun formatar(h: java.time.LocalTime): String = "%02d:%02d".format(h.hour, h.minute)
+    /** Lê "14:32", "1432" ou "9:05"; vazio = sem hora (null); inválido = [INVALIDA]. */
+    fun ler(texto: String): java.time.LocalTime? {
+        val t = texto.trim()
+        if (t.isEmpty()) return null
+        val digitos = t.filter { it.isDigit() }
+        val (h, m) = when {
+            ':' in t -> t.substringBefore(':').trim().toIntOrNull() to t.substringAfter(':').trim().toIntOrNull()
+            digitos.length == 4 && digitos == t -> digitos.take(2).toInt() to digitos.drop(2).toInt()
+            digitos.length in 1..2 && digitos == t -> digitos.toInt() to 0
+            else -> null to null
+        }
+        if (h == null || m == null || h !in 0..23 || m !in 0..59) return INVALIDA
+        return java.time.LocalTime.of(h, m)
+    }
+    /** Marca de "hora inválida" devolvida por [ler] (23:59:59.999999999, que nunca é digitada). */
+    val INVALIDA: java.time.LocalTime = java.time.LocalTime.MAX
+
+    /**
+     * Ordem dentro de um dia (v0.12): da mais recente para a mais antiga; as sem hora no fim do
+     * dia. No empate, o que foi lançado por último primeiro (como antes da v0.12).
+     */
+    fun <T> ordemNoDia(hora: (T) -> java.time.LocalTime?): Comparator<T> =
+        compareBy<T> { if (hora(it) == null) 1 else 0 }.thenByDescending { hora(it) }
+}
 
 /** Códigos das categorias criadas pelo sistema. */
 object CategoriasDoSistema {

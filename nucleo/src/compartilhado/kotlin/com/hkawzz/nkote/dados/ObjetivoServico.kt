@@ -78,7 +78,7 @@ class ObjetivoServico(
 
     private suspend fun transferencia(grupo: String, de: ContaEntidade, para: ContaEntidade, valor: Long, data: LocalDate, descricao: String, resumo: String): MovimentacaoEntidade {
         val agora = relogio.agora()
-        val m = MovimentacaoEntidade(relogio.novoId(), TipoMovimentacao.TRANSFERENCIA.name, data.toString(), valor, de.id, para.id, null, descricao, agora, agora, null)
+        val m = MovimentacaoEntidade(relogio.novoId(), TipoMovimentacao.TRANSFERENCIA.name, data.toString(), valor, de.id, para.id, null, descricao, agora, agora, null, relogio.horaAgora())
         movDao.inserir(m)
         auditor.registrar(grupo, Operacao.CRIACAO, Auditor.MOVIMENTACAO, m.id, resumo, MovimentacaoEntidade.serializer(), null, m)
         return m
@@ -299,7 +299,7 @@ class ObjetivoServico(
             val cx = caixinha(o, grupo)
             val categoria = categoriaRendimentos(grupo)
             val agora = relogio.agora()
-            val m = MovimentacaoEntidade(relogio.novoId(), TipoMovimentacao.ENTRADA.name, data.toString(), valor, cx.id, null, categoria, "Rendimento: ${o.nome}", agora, agora, null)
+            val m = MovimentacaoEntidade(relogio.novoId(), TipoMovimentacao.ENTRADA.name, data.toString(), valor, cx.id, null, categoria, "Rendimento: ${o.nome}", agora, agora, null, relogio.horaAgora())
             movDao.inserir(m)
             auditor.registrar(grupo, Operacao.CRIACAO, Auditor.MOVIMENTACAO, m.id, "Rendimento de ${Dinheiro.formatar(valor)} em “${o.nome}”", MovimentacaoEntidade.serializer(), null, m)
             linha(grupo, cx.id, parteContaId ?: partePadraoDoRendimento(cx.id), valor, m.id, data)

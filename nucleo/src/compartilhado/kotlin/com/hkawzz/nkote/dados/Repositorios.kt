@@ -488,6 +488,8 @@ class MovimentacaoRepositorio(
                 categoriaId = limpa.categoriaId,
                 descricao = limpa.descricao,
                 criadoEm = agora, atualizadoEm = agora, excluidoEm = null,
+                // v0.12 (ADR 0045): a hora vem do formulário (que já sugere a de agora) ou da notificação.
+                hora = com.hkawzz.nkote.dominio.Horas.paraMinutos(limpa.hora),
             )
             dao.inserir(nova)
             auditor.registrar(
@@ -517,6 +519,7 @@ class MovimentacaoRepositorio(
                 contaDestinoId = limpa.contaDestinoId,
                 categoriaId = limpa.categoriaId,
                 descricao = limpa.descricao,
+                hora = com.hkawzz.nkote.dominio.Horas.paraMinutos(limpa.hora),
                 atualizadoEm = relogio.agora(),
             )
             if (depois.copy(atualizadoEm = antes.atualizadoEm) == antes) return@transacaoConferida Resultado.Sucesso(Unit)
