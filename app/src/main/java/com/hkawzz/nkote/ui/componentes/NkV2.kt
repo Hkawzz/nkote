@@ -152,7 +152,16 @@ fun NkCardConta(
     }
 }
 
-/** Cartão de crédito visual: nome, devido e (se houver) a barra do limite usado. */
+/** v0.12 (item 1): "R$ 68,25 da compra + R$ 62,49 de juros", embaixo do "Falta pagar". */
+fun textoDaCompraEJuros(devido: Long, juros: Long): String =
+    "${Dinheiro.formatar(devido)} da compra + ${Dinheiro.formatar(juros)} de juros"
+
+/**
+ * Cartão de crédito visual: nome, o que falta pagar e (se houver) a barra do limite usado.
+ * v0.12 (item 1): o número grande é "Falta pagar" (devido + juros ainda não pagos: o que sai
+ * do bolso). Com juros, a linha de baixo separa "da compra" e "de juros". Nenhum cálculo muda:
+ * o limite continua sendo usado só pelo devido (regra 6B.8).
+ */
 @Composable
 fun NkCartaoCredito(
     nome: String,
@@ -161,6 +170,7 @@ fun NkCartaoCredito(
     limite: Long?,
     modifier: Modifier = Modifier,
     aoClicar: (() -> Unit)? = null,
+    juros: Long = 0,
 ) {
     Column(
         modifier
@@ -180,8 +190,16 @@ fun NkCartaoCredito(
             }
             Icon(com.hkawzz.nkote.ui.icones.IconesNk.de("cartao"), contentDescription = null, tint = Lilas)
         }
-        Text("Devido", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        NkValorAjustavel(devido, estilo = EstiloValor.medio, cor = MaterialTheme.colorScheme.onSurface)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Falta pagar", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (juros > 0) com.hkawzz.nkote.ui.ajuda.NkAjuda(com.hkawzz.nkote.ui.ajuda.ChaveAjuda.FALTA_PAGAR)
+        }
+        NkValorAjustavel(devido + juros, estilo = EstiloValor.medio, cor = MaterialTheme.colorScheme.onSurface)
+        if (juros > 0) Text(
+            textoDaCompraEJuros(devido, juros),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (limite != null && limite > 0) {
             val usado = (devido.toFloat() / limite).coerceIn(0f, 1f)
             Box(Modifier.fillMaxWidth().height(6.dp).clip(RaioV2.formaIcone).background(MaterialTheme.colorScheme.surfaceContainerHigh)) {

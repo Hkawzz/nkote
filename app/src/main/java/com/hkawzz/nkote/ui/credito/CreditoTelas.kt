@@ -84,6 +84,9 @@ fun CartoesTela(aoVoltar: () -> Unit, aoAbrir: (String) -> Unit, aoNovo: () -> U
     ) { modifier ->
         val vc = credito ?: return@Subtela
         val contas = vc.contasDeCredito
+        val hoje = LocalContainer.current.relogio.hoje()
+        // v0.12 (item 1): o número grande é o que falta pagar (devido + juros a pagar).
+        fun faltaPagar(id: String) = vc.devido(id) + vc.jurosAPagar(id, hoje)
         if (contas.isEmpty()) {
             NkEstadoVazio(
                 icone = IconesNk.de("cartao"),
@@ -99,11 +102,11 @@ fun CartoesTela(aoVoltar: () -> Unit, aoAbrir: (String) -> Unit, aoNovo: () -> U
                 val doTipo = contas.filter { it.natureza == natureza && !it.arquivada }
                 if (doTipo.isEmpty()) continue
                 item(key = "t-$titulo") {
-                    NkCabecalhoSecao(titulo) { NkValor(doTipo.sumOf { vc.devido(it.id) }, tamanho = com.hkawzz.nkote.ui.componentes.TamanhoValor.PEQUENO) }
+                    NkCabecalhoSecao(titulo) { NkValor(doTipo.sumOf { faltaPagar(it.id) }, tamanho = com.hkawzz.nkote.ui.componentes.TamanhoValor.PEQUENO) }
                 }
                 for (c in doTipo) {
                     item(key = c.id) {
-                        NkCartaoCredito(c.nome, descricaoDaContaDeCredito(c), vc.devido(c.id), c.limite, aoClicar = { aoAbrir(c.id) })
+                        NkCartaoCredito(c.nome, descricaoDaContaDeCredito(c), vc.devido(c.id), c.limite, aoClicar = { aoAbrir(c.id) }, juros = vc.jurosAPagar(c.id, hoje))
                     }
                 }
             }
@@ -111,11 +114,11 @@ fun CartoesTela(aoVoltar: () -> Unit, aoAbrir: (String) -> Unit, aoNovo: () -> U
             if (mostrarArquivados && arquivados.isNotEmpty()) {
                 item(key = "t-arquivados") { NkCabecalhoSecao("Arquivados") }
                 for (c in arquivados) item(key = c.id) {
-                    NkCartaoCredito(c.nome, descricaoDaContaDeCredito(c), vc.devido(c.id), c.limite, aoClicar = { aoAbrir(c.id) })
+                    NkCartaoCredito(c.nome, descricaoDaContaDeCredito(c), vc.devido(c.id), c.limite, aoClicar = { aoAbrir(c.id) }, juros = vc.jurosAPagar(c.id, hoje))
                 }
             }
             if (mostrarArquivados && arquivados.isEmpty()) item { NkTextoAjuda("Nenhum cartão ou crediário arquivado.") }
-            item { NkTextoAjuda("O devido é o que falta pagar de todas as compras. Ele nunca entra no Disponível.") }
+            item { NkTextoAjuda("Falta pagar é a soma das parcelas em aberto, com os juros. Nunca entra no Disponível.") }
             item { Spacer(Modifier.height(Espaco.fimDeListaComBotao)) }
         }
     }
@@ -256,6 +259,14 @@ fun ContaCreditoFormTela(id: String?, aoVoltar: () -> Unit) {
     }
 }
 
+/**
+ * v0.12 (item 1): em aberto (inclui as futuras) pela ordem de vencimento (o mês, no empate);
+ * pagas da mais recente para a mais antiga.
+ */
+fun ordemDasFaturas(faturas: List<Fatura>): Pair<List<Fatura>, List<Fatura>> =
+    faturas.filter { it.emAberto }.sortedWith(compareBy<Fatura>({ it.vencimento ?: it.mes.atEndOfMonth() }, { it.mes })) to
+        faturas.filter { !it.emAberto }.sortedWith(compareByDescending<Fatura>({ it.mes }))
+
 /** Uma linha de fatura (ou de mês do crediário). */
 @Composable
 fun LinhaFatura(f: Fatura, aoClicar: (() -> Unit)?) {
@@ -327,24 +338,9 @@ fun ContaCreditoTela(
         var mostrarAviso by androidx.compose.runtime.remember { mutableStateOf(false) }
         LaunchedEffect(fecha) { if (fecha) mostrarAviso = false else { kotlinx.coroutines.delay(1_500); mostrarAviso = true } }
         LazyColumn(modifier.fillMaxSize()) {
-            item { NkCartaoCredito(conta.nome, descricaoDaContaDeCredito(conta), vc.devido(id), conta.limite) }
-            // v0.6 (6B.8): os juros do parcelamento ainda a pagar ficam fora do devido.
-            val juros = vc.jurosAPagar(id, hoje)
-            if (juros > 0) item {
-                NkCard {
-                    NkListItem(
-                        "Juros a pagar",
-                        subtitulo = "Viram despesa ao pagar cada parcela.",
-                        fim = {
-                            androidx.compose.foundation.layout.Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                                NkValor(juros)
-                                com.hkawzz.nkote.ui.ajuda.NkAjuda(com.hkawzz.nkote.ui.ajuda.ChaveAjuda.JUROS_DO_PARCELAMENTO)
-                            }
-                        },
-                        linhas = 2,
-                    )
-                }
-            }
+            // v0.12 (item 1): "Falta pagar" (devido + juros a pagar) em destaque; a linha "da compra +
+            // de juros" substitui o antigo quadro "Juros a pagar".
+            item { NkCartaoCredito(conta.nome, descricaoDaContaDeCredito(conta), vc.devido(id), conta.limite, juros = vc.jurosAPagar(id, hoje)) }
             if (mostrarAviso && !fecha) {
                 item {
                     NkCard(estilo = EstiloCard.ELEVADO) {
@@ -359,12 +355,26 @@ fun ContaCreditoTela(
             }
             item { conteudoExtra(vc, conta) }
             item { NkCabecalhoSecao(if (conta.natureza == Natureza.CARTAO) "Faturas" else "Parcelas por mês") }
+            // v0.12 (item 1): abertas e futuras pela ordem de vencimento; as pagas numa seção
+            // "Pagas (N)" recolhida no fim, da mais recente para a mais antiga (como no PC).
+            val (abertas, pagas) = ordemDasFaturas(faturas)
             item {
                 NkCard {
                     if (faturas.isEmpty()) NkTextoAjuda("Nenhuma compra ainda.")
-                    // Abertas primeiro (da mais antiga para a mais nova), depois as pagas (mais novas primeiro).
-                    val ordenadas = faturas.filter { it.emAberto } + faturas.filter { !it.emAberto }.reversed()
-                    ordenadas.forEachIndexed { i, f ->
+                    if (faturas.isNotEmpty() && abertas.isEmpty()) NkTextoAjuda("Nenhuma fatura em aberto.")
+                    abertas.forEachIndexed { i, f ->
+                        if (i > 0) NkDivisor()
+                        LinhaFatura(f, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
+                    }
+                }
+            }
+            if (pagas.isNotEmpty()) item(key = "pagas") {
+                var abertasPagas by rememberSaveable(id) { mutableStateOf(false) }
+                androidx.compose.material3.TextButton(onClick = { abertasPagas = !abertasPagas }, modifier = Modifier.padding(horizontal = Espaco.s)) {
+                    Text((if (abertasPagas) "▾ " else "▸ ") + "Pagas (${pagas.size})")
+                }
+                if (abertasPagas) NkCard {
+                    pagas.forEachIndexed { i, f ->
                         if (i > 0) NkDivisor()
                         LinhaFatura(f, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
                     }
