@@ -66,7 +66,8 @@ abstract class NkPayBanco : RoomDatabase() {
 
     companion object {
         /** Versão do esquema. Também vai no manifesto de cada backup. */
-        const val VERSAO = 11
+        /** v0.12 (ADR 0045): 12 = a hora da movimentação. */
+        const val VERSAO = 12
         const val NOME_ARQUIVO = "nk-pay.db"
         // A criação no Android (com a cópia antes de migrar) fica em androidMain (BancoAndroid.kt).
     }

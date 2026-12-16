@@ -153,6 +153,9 @@ class NotificacoesServico(
 
     fun dataDe(p: PreRegistroEntidade): LocalDate = Instant.ofEpochMilli(p.quando).atZone(ZoneId.systemDefault()).toLocalDate()
 
+    /** v0.12 (ADR 0045): a hora da notificação (vai para a movimentação ou o pagamento aprovado). */
+    fun horaDe(p: PreRegistroEntidade): java.time.LocalTime = Instant.ofEpochMilli(p.quando).atZone(ZoneId.systemDefault()).toLocalTime().withSecond(0).withNano(0)
+
     /** A edição padrão de um pré-registro (o que ele sugere). */
     fun sugestao(p: PreRegistroEntidade) = EdicaoPreRegistro(
         TipoMovimentacao.valueOf(p.tipoSugerido), p.contaOrigemId, p.contaDestinoId, p.categoriaId, p.descricao, p.valorCentavos, dataDe(p),
@@ -189,6 +192,8 @@ class NotificacoesServico(
         val m = Movimentacao(
             "", e.tipo, e.data, e.valor, conta, if (e.tipo == TipoMovimentacao.TRANSFERENCIA) e.contaDestinoId else null,
             if (e.tipo.temCategoria) e.categoriaId else null, e.descricao,
+            // v0.12 (ADR 0045): a hora da notificação.
+            hora = horaDe(p),
         )
         val movId = when (val r = movimentacoes.criar(m)) {
             is Resultado.Falha -> return r

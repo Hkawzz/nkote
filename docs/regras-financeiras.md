@@ -24,7 +24,8 @@ Todo valor é guardado como um número inteiro de **centavos** (`Long`), nunca c
 Por quê: em ponto flutuante, `0,1 + 0,2 = 0,30000000000000004`. Somando centenas de lançamentos, esses erros aparecem como centavos sobrando ou faltando. Com inteiros, a soma é sempre exata. A formatação usa o padrão brasileiro: `R$ 1.234,56`.
 
 ### 1.2 Datas
-- O lançamento e o vencimento têm **só a data** (`LocalDate`, sem hora). Isso evita o erro clássico de fuso horário que joga um lançamento para o dia anterior.
+- O lançamento e o vencimento têm **a data** (`LocalDate`). Isso evita o erro clássico de fuso horário que joga um lançamento para o dia anterior.
+- v0.12 (ADR 0045): a movimentação pode ter também uma **hora** (opcional, horário local, sem segundos). Ela é guardada separada da data, então nunca muda o dia, e só serve para mostrar e ordenar o dia (a mais recente primeiro, as sem hora no fim). Nenhum cálculo usa a hora.
 - Data **e** hora aparecem só na auditoria (o momento exato em que algo foi alterado).
 
 ### 1.3 Identificadores e exclusão

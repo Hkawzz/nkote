@@ -111,7 +111,9 @@ class EmprestimoServico(
             val descricao = n.descricao.trim()
 
             suspend fun mov(tipo: TipoMovimentacao, valor: Long, conta: String, destino: String?, categoria: String?, texto: String, resumo: String): MovimentacaoEntidade {
-                val m = MovimentacaoEntidade(relogio.novoId(), tipo.name, dataTexto, valor, conta, destino, categoria, texto, agora, agora, null)
+                // v0.12 (ADR 0045): a hora de agora; o empréstimo anterior ao app fica sem hora.
+                val m = MovimentacaoEntidade(relogio.novoId(), tipo.name, dataTexto, valor, conta, destino, categoria, texto, agora, agora, null,
+                    if (n.anteriorAoApp) null else relogio.horaAgora())
                 movDao.inserir(m)
                 auditor.registrar(grupo, Operacao.CRIACAO, Auditor.MOVIMENTACAO, m.id, resumo, MovimentacaoEntidade.serializer(), null, m)
                 return m

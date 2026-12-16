@@ -90,6 +90,8 @@ class MovimentacaoFormViewModel(
     var novoSaldoTexto by mutableStateOf("")
     var modoAjuste by mutableStateOf(ModoAjuste.NOVO_SALDO)
     var data by mutableStateOf(container.relogio.hoje())
+    /** v0.12 (ADR 0045): a hora (opcional). Uma nova já vem com a hora de agora; pode ser apagada. */
+    var hora by mutableStateOf(if (id == null) com.hkawzz.nkote.dominio.Horas.deMinutos(container.relogio.horaAgora()) else null)
     var descricao by mutableStateOf("")
 
     var erroValor by mutableStateOf<String?>(null); private set
@@ -116,6 +118,7 @@ class MovimentacaoFormViewModel(
                     contaDestinoId = m.contaDestinoId
                     categoriaId = m.categoriaId
                     data = m.data
+                    hora = m.hora
                     descricao = m.descricao
                     if (m.tipo == TipoMovimentacao.AJUSTE) {
                         modoAjuste = ModoAjuste.DIFERENCA
@@ -179,6 +182,7 @@ class MovimentacaoFormViewModel(
                 contaDestinoId = contaDestinoId.takeIf { tipo == TipoMovimentacao.TRANSFERENCIA },
                 categoriaId = categoriaId.takeIf { tipo.temCategoria },
                 descricao = descricao,
+                hora = hora,
             )
             salvando = true
             val r = if (id == null) container.movimentacoes.criar(m) else container.movimentacoes.editar(m)

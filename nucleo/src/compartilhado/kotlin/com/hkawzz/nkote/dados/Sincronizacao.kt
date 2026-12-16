@@ -135,6 +135,8 @@ class Sincronizador(
     /** Uma cópia do banco local, feita antes do primeiro lote aplicado nesta sessão. */
     private val copiaAntesDeAplicar: suspend () -> Unit = {},
     private val limitePorLote: Int = 500,
+    /** A versão do banco deste aparelho (nos testes, simula um aparelho que ainda não atualizou). */
+    private val versaoLocal: Int = NkPayBanco.VERSAO,
 ) {
     enum class Situacao { OK, PAUSADA, FALHA, DESLIGADA }
 
@@ -293,7 +295,7 @@ class Sincronizador(
             }
         }
         // 2. Esquema mais novo: pausa e não aplica nada.
-        if (pendentes.any { it.versaoBanco > NkPayBanco.VERSAO }) {
+        if (pendentes.any { it.versaoBanco > versaoLocal }) {
             return Resultado(Situacao.PAUSADA, mensagem = "O outro aparelho tem um NKote mais novo. Atualize este aparelho para continuar sincronizando.")
         }
         // 3. Aplica, cada lote numa transação junto com a marca de até onde foi aplicado.

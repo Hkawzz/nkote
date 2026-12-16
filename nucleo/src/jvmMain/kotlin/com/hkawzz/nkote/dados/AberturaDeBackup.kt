@@ -25,9 +25,16 @@ object AberturaDeBackup {
     fun bancoEmMemoria(): NkPayBanco =
         Room.inMemoryDatabaseBuilder<NkPayBanco>().setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
 
-    /** Abre (ou cria vazio) um banco num arquivo do PC. */
-    fun bancoNoArquivo(arquivo: File): NkPayBanco =
-        Room.databaseBuilder<NkPayBanco>(arquivo.absolutePath).setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO).build()
+    /**
+     * Abre (ou cria vazio) um banco num arquivo do PC. v0.12 (ADR 0045): um banco de versão
+     * mais antiga é copiado para `antes-de-migrar` (ao lado do arquivo) e migrado pelo mesmo SQL
+     * do celular. Nunca há migração destrutiva.
+     */
+    fun bancoNoArquivo(arquivo: File, agora: Long = System.currentTimeMillis()): NkPayBanco {
+        copiarAntesDeMigrarNoPc(arquivo, File(arquivo.parentFile, "antes-de-migrar"), NkPayBanco.VERSAO, agora)
+        return Room.databaseBuilder<NkPayBanco>(arquivo.absolutePath).setDriver(BundledSQLiteDriver()).setQueryCoroutineContext(Dispatchers.IO)
+            .addMigrations(*MIGRACOES_JVM).build()
+    }
 
     /** Lê e confere o arquivo; devolve o banco aberto (o chamador fecha). @throws Recusado */
     suspend fun abrir(origem: File, pastaDeTrabalho: File, relogio: Relogio = RelogioDoSistema): NkPayBanco {
@@ -86,6 +93,7 @@ object AberturaDeBackup {
                 throw Recusado(if (msg.contains("mais nova")) "Este arquivo é de um NKote mais novo. Atualize o NKote do PC." else msg)
             }
             // v0.11: o banco 10 (v0.10) ainda abre: de 10 para 11 só a auditoria ganha a origem (vazia).
+            // v0.12: o banco 11 também abre: a hora das movimentações fica vazia.
             if (lido.manifesto.versaoBanco < VERSAO_MINIMA) {
                 throw Recusado("Este arquivo é de um NKote mais antigo (banco ${lido.manifesto.versaoBanco}). Atualize o NKote do celular.")
             }

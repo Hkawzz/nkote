@@ -85,10 +85,10 @@ class MigracaoV11Test {
         val banco = Room.databaseBuilder(context, NkPayBanco::class.java, nome).addMigrations(*MIGRACOES).allowMainThreadQueries().build()
         try {
             val db = banco.openHelper.writableDatabase
-            assertEquals(11, db.version)
+            assertEquals(NkPayBanco.VERSAO, db.version) // v0.12: a cadeia segue até a 12
             for (t in tabelas) {
                 val colunas = if (t == "auditoria") colunasAuditoriaV10 else "*"
-                assertEquals("tabela $t mudou", antes.getValue(t), foto(db.query("SELECT $colunas FROM $t ORDER BY 1")))
+                assertEquals("tabela $t mudou", antes.getValue(t), foto(db.query("SELECT $colunas FROM $t ORDER BY 1")).map { it.removeSuffix("|hora=NULL") })
             }
             db.query("SELECT COUNT(*) FROM auditoria WHERE origemDispositivoId IS NOT NULL").use { c -> c.moveToFirst(); assertEquals(0, c.getInt(0)) }
             for (t in listOf("sincronizacao", "sinc_dispositivo")) {

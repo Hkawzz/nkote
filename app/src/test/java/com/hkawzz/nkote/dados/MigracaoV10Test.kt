@@ -66,7 +66,7 @@ class MigracaoV10Test {
         try {
             val db = banco.openHelper.writableDatabase
             assertEquals(NkPayBanco.VERSAO, db.version)
-            for (t in tabelas) assertEquals("tabela $t mudou", antes.getValue(t), foto(db.query("SELECT * FROM $t ORDER BY 1")))
+            for (t in tabelas) assertEquals("tabela $t mudou", antes.getValue(t), foto(db.query("SELECT * FROM $t ORDER BY 1")).map { it.removeSuffix("|origemDispositivoId=NULL").removeSuffix("|hora=NULL") })
             for (t in listOf("pre_registro", "configuracao_notificacoes", "banco_notificacoes", "notificacao_nao_reconhecida")) {
                 db.query("SELECT COUNT(*) FROM $t").use { c -> c.moveToFirst(); assertEquals("$t vazia", 0, c.getInt(0)) }
             }

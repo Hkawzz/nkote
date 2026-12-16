@@ -90,7 +90,7 @@ class MigracaoV8Test {
         try {
             val db = banco.openHelper.writableDatabase
             assertEquals(NkPayBanco.VERSAO, db.version)
-            assertEquals(antes.getValue("movimentacao"), foto(db.query("SELECT * FROM movimentacao ORDER BY id")))
+            assertEquals(antes.getValue("movimentacao"), foto(db.query("SELECT * FROM movimentacao ORDER BY id")).map { it.removeSuffix("|hora=NULL") })
             assertEquals(antes.getValue("conta"), foto(db.query("SELECT * FROM conta ORDER BY id")).map { it.substringBeforeLast("|ordem=") })
             // Ordem 0 em todas ("ainda não reordenada"): a lista fica na ordem alfabética de hoje.
             assertEquals(listOf("ordem=0"), foto(db.query("SELECT DISTINCT ordem FROM conta")))

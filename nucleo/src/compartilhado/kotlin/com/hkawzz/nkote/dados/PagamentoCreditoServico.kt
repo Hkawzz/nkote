@@ -59,13 +59,14 @@ class PagamentoCreditoServico(
         const val SEM_ENCARGOS = "Categoria “Encargos financeiros” não encontrada."
     }
 
-    private class Contexto(val grupo: String, val agora: Long, val data: LocalDate)
+    /** v0.12 (ADR 0045): [hora] = a hora das movimentações criadas (minutos desde a meia-noite). */
+    private class Contexto(val grupo: String, val agora: Long, val data: LocalDate, val hora: Int?)
 
     private suspend fun contaOrigemValida(id: String): ContaEntidade? =
         contaDao.buscar(id)?.takeIf { it.excluidoEm == null && Natureza.valueOf(it.natureza).ehMeioDePagamento }
 
     private suspend fun Contexto.mov(tipo: TipoMovimentacao, valor: Long, contaId: String, destino: String?, categoriaId: String?, descricao: String, resumo: String): MovimentacaoEntidade {
-        val m = MovimentacaoEntidade(relogio.novoId(), tipo.name, data.toString(), valor, contaId, destino, categoriaId, descricao, agora, agora, null)
+        val m = MovimentacaoEntidade(relogio.novoId(), tipo.name, data.toString(), valor, contaId, destino, categoriaId, descricao, agora, agora, null, hora)
         movDao.inserir(m)
         auditor.registrar(grupo, Operacao.CRIACAO, Auditor.MOVIMENTACAO, m.id, resumo, MovimentacaoEntidade.serializer(), null, m)
         return m
@@ -121,7 +122,7 @@ class PagamentoCreditoServico(
 
     /** Paga UMA parcela (crediário), com as perguntas da v0.3 (parcial, desconto, encargos). */
     suspend fun pagarParcela(
-        obrigacaoId: String, contaOrigemId: String, data: LocalDate, valorPago: Long, classificacao: ClassificacaoDiferenca?,
+        obrigacaoId: String, contaOrigemId: String, data: LocalDate, valorPago: Long, classificacao: ClassificacaoDiferenca?, hora: Int? = null,
     ): Resultado<String> = banco.transacaoConferida {
         val o = obrigacaoDao.buscar(obrigacaoId)?.takeIf { it.excluidoEm == null && it.contaCreditoId != null }
             ?: return@transacaoConferida Resultado.Falha("Parcela não encontrada.")
@@ -145,7 +146,7 @@ class PagamentoCreditoServico(
         if ((plano.encargo > 0 || juros > 0) && categoriaDao.buscarPorCodigo(CategoriasDoSistema.ENCARGOS_FINANCEIROS) == null) {
             return@transacaoConferida Resultado.Falha(SEM_ENCARGOS)
         }
-        val c = Contexto(relogio.novoId(), relogio.agora(), data)
+        val c = Contexto(relogio.novoId(), relogio.agora(), data, hora ?: relogio.horaAgora())
         with(c) {
             val t = mov(TipoMovimentacao.TRANSFERENCIA, plano.totalPago, origem.id, credito.id, null, "Pagamento: ${o.descricao}",
                 "Transferência de ${Dinheiro.formatar(plano.totalPago)} ${origem.nome} → ${credito.nome} (pagamento de “${o.descricao}”)")
@@ -178,7 +179,7 @@ class PagamentoCreditoServico(
      * → abatimento geral. O que passar do total em aberto precisa de [classificacao] (encargo).
      */
     suspend fun pagarFatura(
-        contaCreditoId: String, ateMes: YearMonth, contaOrigemId: String, data: LocalDate, valor: Long, classificacao: ClassificacaoDiferenca?,
+        contaCreditoId: String, ateMes: YearMonth, contaOrigemId: String, data: LocalDate, valor: Long, classificacao: ClassificacaoDiferenca?, hora: Int? = null,
     ): Resultado<String> = banco.transacaoConferida {
         if (valor <= 0) return@transacaoConferida Resultado.Falha("O valor pago precisa ser maior que zero.")
         val credito = contaDao.buscar(contaCreditoId)?.takeIf { it.excluidoEm == null && it.natureza == Natureza.CARTAO.name }
@@ -206,7 +207,7 @@ class PagamentoCreditoServico(
         if ((dist.excedente > 0 || jurosPorParte.values.any { it.isNotEmpty() }) && categoriaDao.buscarPorCodigo(CategoriasDoSistema.ENCARGOS_FINANCEIROS) == null) {
             return@transacaoConferida Resultado.Falha(SEM_ENCARGOS)
         }
-        val c = Contexto(relogio.novoId(), relogio.agora(), data)
+        val c = Contexto(relogio.novoId(), relogio.agora(), data, hora ?: relogio.horaAgora())
         with(c) {
             val t = mov(TipoMovimentacao.TRANSFERENCIA, valor, origem.id, credito.id, null, "Fatura: ${credito.nome}",
                 "Transferência de ${Dinheiro.formatar(valor)} ${origem.nome} → ${credito.nome} (pagamento de fatura)")
@@ -243,7 +244,7 @@ class PagamentoCreditoServico(
 
     /** Paga só as compras escolhidas de uma fatura: o restante exato de cada parcela. */
     suspend fun pagarCompras(
-        contaCreditoId: String, mes: YearMonth, parcelas: Collection<String>, contaOrigemId: String, data: LocalDate,
+        contaCreditoId: String, mes: YearMonth, parcelas: Collection<String>, contaOrigemId: String, data: LocalDate, hora: Int? = null,
     ): Resultado<String> = banco.transacaoConferida {
         if (parcelas.isEmpty()) return@transacaoConferida Resultado.Falha("Escolha pelo menos uma compra.")
         val credito = contaDao.buscar(contaCreditoId)?.takeIf { it.excluidoEm == null && it.natureza == Natureza.CARTAO.name }
@@ -260,7 +261,7 @@ class PagamentoCreditoServico(
         if (total > fatura.restante) {
             return@transacaoConferida Resultado.Falha("A fatura já tem ${Dinheiro.formatar(fatura.abatimentosGerais)} abatidos. Pague o restante da fatura (${Dinheiro.formatar(fatura.restante)}).")
         }
-        val c = Contexto(relogio.novoId(), relogio.agora(), data)
+        val c = Contexto(relogio.novoId(), relogio.agora(), data, hora ?: relogio.horaAgora())
         with(c) {
             val t = mov(TipoMovimentacao.TRANSFERENCIA, total, origem.id, credito.id, null, "Fatura: ${credito.nome}",
                 "Transferência de ${Dinheiro.formatar(total)} ${origem.nome} → ${credito.nome} (compras escolhidas)")
@@ -313,7 +314,7 @@ class PagamentoCreditoServico(
      * @return o id da movimentação principal (é por ela que se desfaz).
      */
     suspend fun receberParcela(
-        obrigacaoId: String, contaDestinoId: String, data: LocalDate, valor: Long, classificacao: ClassificacaoDiferenca?,
+        obrigacaoId: String, contaDestinoId: String, data: LocalDate, valor: Long, classificacao: ClassificacaoDiferenca?, hora: Int? = null,
     ): Resultado<String> = banco.transacaoConferida {
         val o = obrigacaoDao.buscar(obrigacaoId)?.takeIf { it.excluidoEm == null && it.emprestimoId != null }
             ?: return@transacaoConferida Resultado.Falha("Parcela não encontrada.")
@@ -333,7 +334,7 @@ class PagamentoCreditoServico(
         val recebido = plano.despesaPrincipal // a parte até o restante da parcela
         val juros = com.hkawzz.nkote.dominio.Emprestimos.jurosDoRecebimento(recebido, s.restante, s.jurosNaoReconhecidos)
         val principal = recebido - juros
-        val c = Contexto(relogio.novoId(), relogio.agora(), data)
+        val c = Contexto(relogio.novoId(), relogio.agora(), data, hora ?: relogio.horaAgora())
         with(c) {
             val catJuros = if (juros > 0 || plano.encargo > 0) categoriaJurosRecebidos() else null
             // Movimentação principal: a transferência do principal (ou, se tudo for juros, a entrada de juros).
@@ -395,7 +396,7 @@ class PagamentoCreditoServico(
         val encargos = if (recebido && novoValor != null && alvo.any { novoValor > it.restante }) {
             categoriaDao.buscarPorCodigo(CategoriasDoSistema.ENCARGOS_FINANCEIROS) ?: return@transacaoConferida Resultado.Falha(SEM_ENCARGOS)
         } else null
-        val c = Contexto(relogio.novoId(), relogio.agora(), relogio.hoje())
+        val c = Contexto(relogio.novoId(), relogio.agora(), relogio.hoje(), relogio.horaAgora())
         with(c) {
             alvo.forEachIndexed { k, p ->
                 val ob = obrigacaoDao.buscar(p.obrigacao.id)!!

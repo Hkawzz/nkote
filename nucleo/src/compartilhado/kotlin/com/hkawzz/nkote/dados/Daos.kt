@@ -62,7 +62,8 @@ interface CategoriaDao {
 
 @Dao
 interface MovimentacaoDao {
-    @Query("SELECT * FROM movimentacao WHERE excluidoEm IS NULL ORDER BY data DESC, criadoEm DESC")
+    // v0.12 (ADR 0045): no mesmo dia, da hora mais recente para a mais antiga; as sem hora no fim do dia.
+    @Query("SELECT * FROM movimentacao WHERE excluidoEm IS NULL ORDER BY data DESC, hora IS NULL, hora DESC, criadoEm DESC")
     fun observarTodas(): Flow<List<MovimentacaoEntidade>>
 
     @Query("SELECT * FROM movimentacao WHERE id = :id")
