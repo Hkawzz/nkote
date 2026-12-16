@@ -24,6 +24,8 @@ enum class ChaveAjuda {
     EMPRESTIMO_RESTANTE, EMPRESTIMO_JUROS_PREVISTOS, EMPRESTIMO_JUROS_RECEBIDOS, EMPRESTIMO_ATRASADA,
     // Cartões e crediários (v0.6, regra 6B.8)
     JUROS_DO_PARCELAMENTO,
+    // v0.12 (item 1): o número grande do cartão e do crediário
+    FALTA_PAGAR,
     // Objetivos (v0.7, regra 6F)
     OBJETIVO, OBJETIVO_RETIRAR, ANALISES_OBJETIVOS,
 }
@@ -57,6 +59,13 @@ object TextosDeAjuda {
             calculo = "Juros de cada parcela = valor da parcela − parte da compra (valor original ÷ número de parcelas). Ao pagar uma parcela, os juros dela viram despesa em Encargos financeiros, na data do pagamento.",
             exemplo = "Compra de R$ 300,00 em 12 × R$ 45,50: despesa de R$ 300,00 na compra e R$ 246,00 de juros a pagar. Ao pagar a 1ª parcela, R$ 20,50 viram despesa de juros e o devido cai R$ 25,00.",
             oQueNaoE = "Não é como o empréstimo pego, em que os juros viram despesa de uma vez, na contratação. Aqui eles entram parcela a parcela, quando cada uma é paga.",
+        ),
+        ChaveAjuda.FALTA_PAGAR to TextoAjuda(
+            titulo = "Falta pagar",
+            oQueE = "O que ainda vai sair do seu bolso neste cartão ou crediário: a soma das parcelas em aberto, com os juros.",
+            calculo = "Falta pagar = o que falta da compra (o devido, que usa o limite) + os juros do parcelamento ainda não pagos.",
+            exemplo = "Compra de R$ 300,00 em 12 × R$ 45,50: falta pagar R$ 546,00 = R$ 300,00 da compra + R$ 246,00 de juros. Ao pagar a 1ª parcela, R$ 20,50 viram despesa de juros.",
+            oQueNaoE = "A compra entra nas despesas pelo valor original, no dia da compra. Os juros só viram despesa parcela a parcela, quando cada uma é paga. Nada disso entra no Saldo disponível.",
         ),
         ChaveAjuda.SALDO_DISPONIVEL to TextoAjuda(
             titulo = "Saldo disponível",

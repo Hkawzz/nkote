@@ -77,8 +77,11 @@ class CompraJurosUiTest {
         foto("v06-compra-com-juros")
         regra.onNodeWithText("Registrar compra").performScrollTo().performClick()
 
-        esperar("Juros a pagar")
-        foto("v06-cartao-juros-a-pagar")
+        // v0.12 (item 1): o quadro "Juros a pagar" saiu; o cartão mostra "Falta pagar" e a linha
+        // "da compra + de juros" (o número continua vindo de jurosAPagar, conferido abaixo).
+        esperar(com.hkawzz.nkote.ui.componentes.textoDaCompraEJuros(30_000, 24_600))
+        esperar("Falta pagar")
+        foto("v012-cartao-falta-pagar")
         val credito = container.visaoCredito.value!!
         val id = credito.contasDeCredito.single().id
         regra.waitUntil(10_000) { container.visaoCredito.value!!.devido(id) == 30_000L }

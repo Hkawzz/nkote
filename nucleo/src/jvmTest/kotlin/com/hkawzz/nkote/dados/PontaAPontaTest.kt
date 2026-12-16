@@ -78,6 +78,9 @@ class PontaAPontaTest {
         ok(p.pagamentosCredito.pagarFatura(cartao, fatura.mes, pix, hoje, fatura.restante, null))
         ok(p.objetivos.guardar(viagem, pix, 7_000, hoje))
         ok(p.objetivos.retirar(viagem, pix, 2_000, hoje, pix))
+        // v0.12 / PC 0.4.0 (item 3): editar a caixinha pelo PC (o mesmo serviço do celular).
+        val objViagem = pc.carregarVisoes(rp).financeira.objetivos.objetivo(viagem)!!
+        ok(p.objetivos.editar(objViagem.copy(nome = "Viagem à praia", meta = 900_000, icone = "aviao", cor = 0xFF4FC3F7)))
 
         // ---- PC, parte 5: compra no cartão e no crediário, parcelada com juros; pagar a 1ª parcela.
         ok(p.compras.registrar(NovaCompra(cartao, "Tênis (PC)", null, hoje, 40_000, 4, com.hkawzz.nkote.dominio.DatasDeCredito.primeiroVencimentoCartao(hoje, 5, 12))))
@@ -114,6 +117,10 @@ class PontaAPontaTest {
         assertEquals(12_000L, vc.credito.comprasDa(loja).first { it.descricao == "Sofá (PC)" }.juros)
         assertTrue(vc.credito.faturas(cartao, hoje).first { it.mes == fatura.mes }.restante <= 0)
         assertTrue(nc.keys.any { it.startsWith("analises:") })
+        // A caixinha editada no PC chega igual no celular (nome, meta e aparência; a conta acompanha o nome).
+        val editada = vc.financeira.objetivos.objetivo(viagem)!!
+        assertEquals(listOf("Viagem à praia", 900_000L, "aviao", 0xFF4FC3F7), listOf(editada.nome, editada.meta, editada.icone, editada.cor))
+        assertEquals("Viagem à praia", vc.financeira.conta(editada.contaCaixinhaId)?.nome)
         celular.close(); pc.close()
     }
 
