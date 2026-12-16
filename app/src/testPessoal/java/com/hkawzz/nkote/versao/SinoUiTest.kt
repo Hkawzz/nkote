@@ -22,6 +22,7 @@ import com.hkawzz.nkote.dominio.Natureza
 import com.hkawzz.nkote.ui.LocalContainer
 import com.hkawzz.nkote.ui.NkPayApp
 import com.hkawzz.nkote.ui.theme.NkPayTema
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,5 +71,29 @@ class SinoUiTest {
         val movs = runBlocking { banco.backupDao().movimentacoes() }
         assertEquals(listOf("ENTRADA"), movs.map { it.tipo })
         assertEquals(356L, movs.single().valorCentavos)
+    }
+
+    /** v0.12 (item 4.2): ignorar pede confirmação, vai para o histórico e volta com "Trazer de volta". */
+    @Test
+    fun `ignorar confirma e o historico traz de volta`() {
+        regra.setContent { NkPayTema { CompositionLocalProvider(LocalContainer provides c) { NkPayApp() } } }
+        regra.waitUntil(10_000) { regra.onAllNodes(androidx.compose.ui.test.hasContentDescription("Pré-registros (1)")).fetchSemanticsNodes().isNotEmpty() }
+        regra.onNodeWithContentDescription("Pré-registros (1)").performClick()
+        regra.waitUntil(10_000) { regra.onAllNodes(hasText("Ignorar")).fetchSemanticsNodes().isNotEmpty() }
+        regra.onNodeWithText("Ignorar").performClick()
+        regra.onNodeWithText("Ignorar esta notificação?").assertExists()
+        regra.onRoot().captureRoboImage("build/outputs/roborazzi/v012-ignorar-confirma.png")
+        // O botão do diálogo (o da lista fica atrás dele).
+        regra.onAllNodes(hasText("Ignorar")).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+        regra.waitUntil(10_000) { runBlocking { banco.preRegistroDao().pendentes() }.isEmpty() }
+        assertEquals("ignorar não apaga", "IGNORADO", runBlocking { c.notificacoes.observarHistorico().first() }.single().status)
+
+        regra.onNodeWithText("Histórico").performClick()
+        regra.waitUntil(10_000) { regra.onAllNodes(hasText("Trazer de volta")).fetchSemanticsNodes().isNotEmpty() }
+        regra.onNodeWithText("Ignorada").assertExists()
+        regra.onRoot().captureRoboImage("build/outputs/roborazzi/v012-historico.png")
+        regra.onNodeWithText("Trazer de volta").performClick()
+        regra.waitUntil(10_000) { runBlocking { banco.preRegistroDao().pendentes() }.size == 1 }
+        assertTrue(runBlocking { banco.backupDao().movimentacoes() }.isEmpty())
     }
 }

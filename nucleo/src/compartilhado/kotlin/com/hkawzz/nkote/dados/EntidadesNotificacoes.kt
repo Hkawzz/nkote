@@ -97,6 +97,10 @@ interface PreRegistroDao {
     @Query("SELECT * FROM pre_registro WHERE excluidoEm IS NULL AND status = 'PENDENTE' ORDER BY quando DESC, id DESC")
     suspend fun pendentes(): List<PreRegistroEntidade>
 
+    /** v0.12: as tratadas (aprovadas, ignoradas, conciliadas) mudadas desde [desde], da mais recente para a mais antiga. */
+    @Query("SELECT * FROM pre_registro WHERE excluidoEm IS NULL AND status != 'PENDENTE' AND atualizadoEm >= :desde ORDER BY atualizadoEm DESC, id DESC")
+    fun observarTratadas(desde: Long): Flow<List<PreRegistroEntidade>>
+
     @Query("SELECT * FROM pre_registro WHERE id = :id") suspend fun buscar(id: String): PreRegistroEntidade?
     @Query("SELECT COUNT(*) FROM pre_registro WHERE chave = :chave OR chavePar = :chave") suspend fun contarChave(chave: String): Int
     @Query("SELECT movimentacaoId FROM pre_registro WHERE movimentacaoId IS NOT NULL AND excluidoEm IS NULL") suspend fun movimentacoesLigadas(): List<String>
