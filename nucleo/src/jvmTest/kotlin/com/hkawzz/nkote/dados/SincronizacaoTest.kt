@@ -152,7 +152,7 @@ class SincronizacaoTest {
         ok(sc.sincronizar()); ok(sp.sincronizar())
         val pcId = pc.estadoDaSincronizacaoDao().buscar()!!.dispositivoId
         val idsDoCelular = celular.auditoriaDao().listarTodas().filter { it.origemDispositivoId == null }.map { it.entidadeId }.toSet()
-        val enviadosPeloPc = pasta.listar("lotes/$pcId").flatMap { nome ->
+        val enviadosPeloPc = pasta.listar("lotes/$pcId").filter { Sincronizador.seqDoNome(it) != null }.flatMap { nome ->
             Json.decodeFromString(Lote.serializer(), pasta.ler("lotes/$pcId/$nome")!!.decodeToString()).alteracoes
         }
         val reenviados = enviadosPeloPc.filter { a -> a.id in idsDoCelular && a.tabela == Auditor.MOVIMENTACAO && a.registro.jsonObject["descricao"]?.toString()?.contains("Feira no celular") == true }
@@ -306,7 +306,8 @@ class SincronizacaoTest {
         ok(sp.sincronizar())
         assertIguais()
         val celularId = celular.estadoDaSincronizacaoDao().buscar()!!.dispositivoId
-        assertEquals(listOf("lote-000001.json"), pasta.listar("lotes/$celularId"))
+        // v0.13: ao lado dos lotes fica a presença do aparelho (as versões antigas a ignoram).
+        assertEquals(listOf("lote-000001.json", Sincronizador.PRESENCA), pasta.listar("lotes/$celularId").sorted())
     }
 
     @Test
@@ -342,7 +343,7 @@ class SincronizacaoTest {
         assertIguais()
         val pcId = pc.estadoDaSincronizacaoDao().buscar()!!.dispositivoId
         val arvore = raiz.walkTopDown().map { it.relativeTo(raiz).path }.sorted().joinToString("\n")
-        assertEquals(arvore, listOf("lote-000001.json", "lote-000002.json"), File(raiz, "lotes (1)/$pcId").list()!!.sorted())
+        assertEquals(arvore, listOf("lote-000001.json", "lote-000002.json", Sincronizador.PRESENCA), File(raiz, "lotes (1)/$pcId").list()!!.sorted())
         assertEquals(listOf("lotes", "lotes (1)", "base").sorted(), raiz.list()!!.sorted())
     }
 

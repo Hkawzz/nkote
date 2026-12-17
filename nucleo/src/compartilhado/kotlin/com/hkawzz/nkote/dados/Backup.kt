@@ -261,15 +261,52 @@ class BackupServico(
      *    Se qualquer passo falhar, nada muda.
      * @return o arquivo da cópia automática feita antes de restaurar.
      */
-    suspend fun restaurar(backup: BackupLido): File {
+    suspend fun restaurar(backup: BackupLido, manterTabelasDoAparelho: Boolean = false): File {
+        val m = backup.manifesto
+        return substituirTudo(
+            backup.dados, m.versaoBanco, manterTabelasDoAparelho,
+            AuditoriaEntidade(
+                id = relogio.novoId(),
+                grupoId = relogio.novoId(),
+                quando = relogio.agora(),
+                operacao = Operacao.RESTAURACAO.name,
+                entidade = "backup",
+                entidadeId = m.sha256Dados.take(12),
+                resumo = "Backup de ${dataHora(m.criadoEm)} restaurado (${m.contas} contas, ${m.movimentacoes} movimentações)",
+                antes = null,
+                depois = json.encodeToString(ManifestoBackup.serializer(), m),
+            ),
+        )
+    }
+
+    /**
+     * v0.13 (ADR 0047, "Começar do zero"): apaga os dados do dono (como uma restauração de um backup
+     * vazio), guardando antes a cópia automática. As categorias padrão são recriadas pelo app depois.
+     * Com [manterTabelasDoAparelho], os pré-registros e a configuração das notificações ficam.
+     */
+    suspend fun zerar(manterTabelasDoAparelho: Boolean = true): File = substituirTudo(
+        DadosBackup(emptyList(), emptyList(), emptyList(), emptyList()), NkPayBanco.VERSAO, manterTabelasDoAparelho,
+        AuditoriaEntidade(
+            id = relogio.novoId(), grupoId = relogio.novoId(), quando = relogio.agora(), operacao = Operacao.RESTAURACAO.name,
+            entidade = "backup", entidadeId = "zero", resumo = "Dados apagados para começar do zero (a cópia de antes foi guardada)", antes = null, depois = null,
+        ),
+    )
+
+    /**
+     * v0.13: [manterTabelasDoAparelho] deixa como estão as tabelas que são só deste aparelho e não
+     * sincronizam (pré-registros e configuração das notificações dos bancos). Usado quando os dados
+     * vêm da pasta da sincronização: a base do outro aparelho não traz as notificações deste.
+     */
+    private suspend fun substituirTudo(d: DadosBackup, versaoBanco: Int, manter: Boolean, registro: AuditoriaEntidade): File {
         val copia = salvarCopiaAutomatica()
-        val d = backup.dados
         banco.withTransaction {
             // Apaga de "fora para dentro" (quem aponta antes de quem é apontado)...
             dao.apagarPartesCaixinha()
-            dao.apagarPreRegistros()
-            dao.apagarConfiguracoesNotificacoes()
-            dao.apagarBancosNotificacoes()
+            if (!manter) {
+                dao.apagarPreRegistros()
+                dao.apagarConfiguracoesNotificacoes()
+                dao.apagarBancosNotificacoes()
+            }
             dao.apagarMovimentosReserva()
             dao.apagarObjetivos()
             dao.apagarPendenciasLevadas()
@@ -303,27 +340,14 @@ class BackupServico(
             dao.inserirObjetivos(d.objetivos)
             dao.inserirMovimentosReserva(d.movimentosReserva)
             // v0.9 (ADR 0036): backup de antes das partes → recalcula pelo histórico, como a migração 8 → 9.
-            dao.inserirPartesCaixinha(if (backup.manifesto.versaoBanco < 9) partesRecalculadas(d.contas, d.movimentacoes) else d.partesCaixinha)
-            dao.inserirPreRegistros(d.preRegistros)
-            dao.inserirConfiguracoesNotificacoes(d.configuracoesNotificacoes)
-            dao.inserirBancosNotificacoes(d.bancosNotificacoes)
+            dao.inserirPartesCaixinha(if (versaoBanco < 9) partesRecalculadas(d.contas, d.movimentacoes) else d.partesCaixinha)
+            if (!manter) {
+                dao.inserirPreRegistros(d.preRegistros)
+                dao.inserirConfiguracoesNotificacoes(d.configuracoesNotificacoes)
+                dao.inserirBancosNotificacoes(d.bancosNotificacoes)
+            }
             dao.inserirAuditoria(d.auditoria)
-            val m = backup.manifesto
-            dao.inserirAuditoria(
-                listOf(
-                    AuditoriaEntidade(
-                        id = relogio.novoId(),
-                        grupoId = relogio.novoId(),
-                        quando = relogio.agora(),
-                        operacao = Operacao.RESTAURACAO.name,
-                        entidade = "backup",
-                        entidadeId = m.sha256Dados.take(12),
-                        resumo = "Backup de ${dataHora(m.criadoEm)} restaurado (${m.contas} contas, ${m.movimentacoes} movimentações)",
-                        antes = null,
-                        depois = json.encodeToString(ManifestoBackup.serializer(), m),
-                    ),
-                ),
-            )
+            dao.inserirAuditoria(listOf(registro))
         }
         aposRestaurar()
         return copia

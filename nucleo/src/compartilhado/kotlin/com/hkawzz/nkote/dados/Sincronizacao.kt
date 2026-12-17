@@ -96,6 +96,8 @@ data class InfoDaBase(
     /** Nome do `.nkote` na pasta base/. */
     val arquivo: String,
     val sha256: String,
+    /** v0.13 (ADR 0047): por que a base foi publicada ([MotivoDaBase]); fichas antigas valem como "ligar". */
+    val motivo: String = MotivoDaBase.LIGAR,
 )
 
 /** "Depois de sincronizar, a conta Pix ficou com R$ −40,00." */
@@ -137,6 +139,10 @@ class Sincronizador(
     private val limitePorLote: Int = 500,
     /** A versão do banco deste aparelho (nos testes, simula um aparelho que ainda não atualizou). */
     private val versaoLocal: Int = NkPayBanco.VERSAO,
+    /** v0.13: onde ficam as presenças lidas dos outros aparelhos (o selo lê daqui). */
+    val presencas: GuardaDePresencas = PresencasEmMemoria(),
+    /** v0.13: false só na cópia temporária do "outro lado" (ela nunca grava na pasta). */
+    private val gravarPresenca: Boolean = true,
 ) {
     enum class Situacao { OK, PAUSADA, FALHA, DESLIGADA }
 
@@ -151,14 +157,17 @@ class Sincronizador(
     private val dao = banco.sincronizacaoDao()
     private val estado = banco.estadoDaSincronizacaoDao()
     private var copiaFeita = false
+    /** A última presença gravada nesta sessão (para não regravar igual a cada minuto). */
+    private var presencaGravada: Presenca? = null
 
     // ------------------------------------------------------------------ ligar e entrar
 
     /**
-     * Celular (uma vez só): grava a base na pasta e liga a sincronização. O app pede um backup
-     * manual ANTES de chamar isto. [exportarBase] grava o `.nkote` (o mesmo formato do backup).
+     * Publica a base deste aparelho na pasta e liga a sincronização (v0.13: o celular ou o PC, o que
+     * ligar primeiro, ou o lado escolhido num conflito). O celular pede um backup manual ANTES de
+     * chamar isto. [exportarBase] grava o `.nkote` (o mesmo formato do backup).
      */
-    suspend fun ligar(prefixo: String, exportarBase: suspend (OutputStream) -> Unit): InfoDaBase = trava.withLock {
+    suspend fun ligar(prefixo: String, motivo: String = MotivoDaBase.LIGAR, exportarBase: suspend (OutputStream) -> Unit): InfoDaBase = trava.withLock {
         val dispositivoId = "$prefixo-${UUID.randomUUID().toString().take(8)}"
         val baseId = UUID.randomUUID().toString()
         // A posição vem ANTES da foto: uma alteração no meio vai na base e no 1º lote (aplicar de novo não muda nada).
@@ -166,7 +175,7 @@ class Sincronizador(
         val bytes = ByteArrayOutputStream().also { exportarBase(it) }.toByteArray()
         val agora = relogio.agora()
         val nome = "nkote-base-$dispositivoId-${carimbo(agora)}"
-        val info = InfoDaBase(baseId = baseId, dispositivoId = dispositivoId, versaoBanco = NkPayBanco.VERSAO, criadoEm = agora, arquivo = "$nome.nkote", sha256 = sha256(bytes))
+        val info = InfoDaBase(baseId = baseId, dispositivoId = dispositivoId, versaoBanco = NkPayBanco.VERSAO, criadoEm = agora, arquivo = "$nome.nkote", sha256 = sha256(bytes), motivo = motivo)
         pasta.gravar("$BASE/$nome.nkote", bytes)
         pasta.gravar("$BASE/$nome.json", json.encodeToString(InfoDaBase.serializer(), info).toByteArray())
         // v0.11.1: a pasta dos lotes nasce junto com a base, então o PC (que só entra depois de baixar a
@@ -179,11 +188,92 @@ class Sincronizador(
         info
     }
 
+    // ------------------------------------------------------------------ v0.13: ligar em qualquer ordem
+
+    /**
+     * O que fazer ao ligar (ADR 0047, tabela do item 2.2). Só lê: nada muda aqui nem na pasta.
+     *
+     * Para saber o que o outro lado tem, monta numa cópia temporária ([bancoTemporario], que é
+     * fechado no fim) a base mais nova da pasta com os lotes dela, como faria ao importar, por uma
+     * [PastaSomenteLeitura]. [aparelhoDaqui] é o nome deste aparelho no quadro do conflito.
+     * @throws BackupServico.BackupInvalido se a base da pasta é de um NKote mais novo.
+     */
+    suspend fun avaliarAoLigar(aparelhoDaqui: String, bancoTemporario: () -> NkPayBanco, pastaDeTrabalho: File): AoLigar {
+        pasta.comecarRodada()
+        val (info, bytes) = baseMaisRecente(pasta) ?: run {
+            // Uma base que ainda está chegando (ficha sem o .nkote inteiro, ou o .nkote sem a ficha) não é
+            // "pasta vazia": publicar agora criaria duas bases concorrentes.
+            if (pasta.listar(BASE).any { it.endsWith(".json") || it.endsWith(BackupServico.EXTENSAO) }) throw BaseIncompleta()
+            return AoLigar.PastaVazia
+        }
+        if (!ConteudoDoBanco.temDados(banco)) return AoLigar.Importar(info, bytes)
+        val outro = bancoTemporario()
+        try {
+            val r = montarDaPasta(outro, info, bytes, pastaDeTrabalho)
+            if (r.situacao == Situacao.PAUSADA) throw BackupServico.BackupInvalido(r.mensagem ?: "O outro aparelho tem um NKote mais novo.")
+            if (ConteudoDoBanco.mesmosDados(banco, outro)) return AoLigar.JaIguais(info)
+            val quem = ultimoAutor(info)
+            return AoLigar.Conflito(info, bytes, ConteudoDoBanco.resumo(banco, relogio, aparelhoDaqui), ConteudoDoBanco.resumo(outro, relogio, quem))
+        } finally {
+            outro.close()
+        }
+    }
+
+    /** Restaura a base em [destino] (vazio) e aplica os lotes dela, só lendo a pasta. */
+    private suspend fun montarDaPasta(destino: NkPayBanco, info: InfoDaBase, bytes: ByteArray, pastaDeTrabalho: File): Resultado {
+        val copias = File(pastaDeTrabalho, "espiar-copias")
+        try {
+            val servico = BackupServico(destino, relogio, "espiar", copias, RegistroDeBackupEmMemoria())
+            servico.restaurar(servico.ler(bytes.inputStream()))
+            val espiao = Sincronizador(destino, relogio, PastaSomenteLeitura(pasta), versaoLocal = versaoLocal, gravarPresenca = false)
+            espiao.entrarSemTrava(info, "espiar")
+            return espiao.receber(espiao.estado.buscar()!!)
+        } finally {
+            copias.deleteRecursively()
+        }
+    }
+
+    /** O aparelho que mexeu por último nos dados da pasta: o do lote mais novo, ou o autor da base. */
+    private suspend fun ultimoAutor(info: InfoDaBase): String {
+        var quem = info.dispositivoId
+        var quando = info.criadoEm
+        for (outro in pasta.listar(LOTES).filter { '.' !in it }) {
+            val ultimo = pasta.listar("$LOTES/$outro").mapNotNull(::seqDoNome).maxOrNull() ?: continue
+            val lote = pasta.ler(caminhoDoLote(outro, ultimo))?.let { runCatching { json.decodeFromString(Lote.serializer(), it.toString(Charsets.UTF_8)) }.getOrNull() } ?: continue
+            if (lote.baseId == info.baseId && lote.criadoEm > quando) { quem = outro; quando = lote.criadoEm }
+        }
+        return quem
+    }
+
+    /**
+     * Troca os dados deste banco pelos da pasta (base + lotes) e entra na sincronização. Usado pelo
+     * celular (o PC monta um arquivo novo, ver o app do PC) e pelos testes. As tabelas só deste
+     * aparelho (notificações) ficam. Antes, [backup] guarda a cópia automática "antes de restaurar";
+     * a cópia `antes-da-escolha` e a do banco antigo são feitas pelo app ANTES de chamar isto.
+     */
+    suspend fun importarNoLugar(info: InfoDaBase, bytes: ByteArray, backup: BackupServico, prefixo: String): Resultado {
+        backup.restaurar(backup.ler(bytes.inputStream()), manterTabelasDoAparelho = true)
+        entrar(info, prefixo)
+        prepararRelogio()
+        return sincronizar()
+    }
+
+    /**
+     * A base mais nova da pasta, se for de outra sincronização (o outro aparelho publicou depois que
+     * este entrou). Só lê as fichas (pequenas), não os `.nkote`: roda a cada sincronização.
+     */
+    suspend fun baseNovaNaPasta(): InfoDaBase? {
+        val e = estado.buscar() ?: return null
+        return fichas(pasta).maxByOrNull { it.criadoEm }?.takeIf { it.baseId != e.baseId && it.criadoEm > e.ligadaEm }
+    }
+
     /**
      * PC: depois de importar a base para o banco próprio, registra a entrada. Tudo o que veio na
      * base conta como já enviado; o celular conta como aplicado até o começo.
      */
-    suspend fun entrar(info: InfoDaBase, prefixo: String = "pc") = trava.withLock {
+    suspend fun entrar(info: InfoDaBase, prefixo: String = "pc") = trava.withLock { entrarSemTrava(info, prefixo) }
+
+    private suspend fun entrarSemTrava(info: InfoDaBase, prefixo: String) {
         val agora = relogio.agora()
         banco.withTransaction {
             estado.esquecerDispositivos()
@@ -215,7 +305,10 @@ class Sincronizador(
         val resultado = try {
             pasta.comecarRodada()
             val enviados = enviar()
-            receber(inicial).copy(enviados = enviados)
+            receber(inicial).copy(enviados = enviados).also {
+                // v0.13: a presença vai depois dos lotes. Se a pasta falhar só nela, a sincronização valeu.
+                if (gravarPresenca && it.situacao == Situacao.OK) runCatching { gravarPresenca() }
+            }
         } catch (e: Exception) {
             Resultado(Situacao.FALHA, mensagem = "A pasta não respondeu: ${e.message ?: e::class.simpleName}")
         }
@@ -270,12 +363,20 @@ class Sincronizador(
         val mensagens = mutableListOf<String>()
         // 1. Lê tudo o que está pendente, em ordem, sem aplicar nada ainda.
         val pendentes = mutableListOf<Lote>()
+        val lidas = mutableListOf<Presenca>()
         // Só as pastas dos aparelhos (o LEIA-ME e outros arquivos soltos têm ponto no nome).
         for (outro in pasta.listar(LOTES).filter { it != e.dispositivoId && '.' !in it }.sorted()) {
             var seq = (estado.dispositivo(outro)?.ultimoSeqAplicado ?: 0) + 1
             // v0.11.3: a lista da pasta do aparelho vem antes de ler. No celular, listar é o que pede ao Drive
             // a lista nova; e o maior número visível diz se falta algum lote no meio.
-            val maiorVisivel = pasta.listar("$LOTES/$outro").mapNotNull(::seqDoNome).maxOrNull() ?: 0
+            val nomes = pasta.listar("$LOTES/$outro")
+            val maiorVisivel = nomes.mapNotNull(::seqDoNome).maxOrNull() ?: 0
+            // v0.13: a presença do outro (só a desta base); estragada ou de outra base é ignorada.
+            if (PRESENCA in nomes) {
+                pasta.ler("$LOTES/$outro/$PRESENCA")
+                    ?.let { runCatching { json.decodeFromString(Presenca.serializer(), it.toString(Charsets.UTF_8)) }.getOrNull() }
+                    ?.takeIf { it.dispositivoId == outro && it.baseId == e.baseId }?.let { lidas += it }
+            }
             while (true) {
                 val bytes = pasta.ler(caminhoDoLote(outro, seq))
                 if (bytes == null) {
@@ -294,6 +395,7 @@ class Sincronizador(
                 seq++
             }
         }
+        if (gravarPresenca) presencas.salvar(lidas)
         // 2. Esquema mais novo: pausa e não aplica nada.
         if (pendentes.any { it.versaoBanco > versaoLocal }) {
             return Resultado(Situacao.PAUSADA, mensagem = "O outro aparelho tem um NKote mais novo. Atualize este aparelho para continuar sincronizando.")
@@ -342,6 +444,23 @@ class Sincronizador(
         return true
     }
 
+    /**
+     * v0.13: grava `lotes/<este aparelho>/presenca.json` quando algo mudou (lote enviado ou aplicado,
+     * outra base) ou a cada [PRESENCA_MS]. Na pasta deste aparelho, nunca no lugar de um lote.
+     */
+    private suspend fun gravarPresenca() {
+        val e = estado.buscar() ?: return
+        val agora = relogio.agora()
+        val nova = Presenca(
+            dispositivoId = e.dispositivoId, baseId = e.baseId, versaoBanco = NkPayBanco.VERSAO, ultimoContato = agora,
+            ultimoSeqEnviado = e.ultimoSeqEnviado, aplicados = estado.dispositivos().associate { it.dispositivoId to it.ultimoSeqAplicado },
+        )
+        val antes = presencaGravada
+        if (antes != null && antes.copy(ultimoContato = agora) == nova && agora - antes.ultimoContato < PRESENCA_MS) return
+        pasta.gravar("$LOTES/${e.dispositivoId}/$PRESENCA", json.encodeToString(Presenca.serializer(), nova).toByteArray())
+        presencaGravada = nova
+    }
+
     /** Contas próprias, de benefício ou caixinhas com saldo negativo (o dado de fora nunca é recusado). */
     private suspend fun avisosDeSaldo(): List<AvisoDeSaldo> {
         val f = banco.carregarVisoes(relogio).financeira
@@ -362,6 +481,10 @@ class Sincronizador(
         const val BASE = "base"
         const val LOTES = "lotes"
         const val LEIA_ME = "LEIA-ME.txt"
+        /** v0.13: a presença de cada aparelho, dentro da pasta de lotes dele. */
+        const val PRESENCA = "presenca.json"
+        /** Sem nada novo, a presença é regravada no máximo a cada 10 minutos (para não ocupar o Drive). */
+        const val PRESENCA_MS = 10 * 60_000L
         /** Uma sincronização por vez no processo (a do app e a do WorkManager não se cruzam). */
         private val trava = Mutex()
         private val NATUREZAS_COM_SALDO = setOf(Natureza.PROPRIO, Natureza.BENEFICIO, Natureza.CAIXINHA)
@@ -389,15 +512,18 @@ class Sincronizador(
          * Uma base com ficha ilegível, sem o arquivo ou com o arquivo incompleto é ignorada.
          */
         suspend fun baseMaisRecente(pasta: PastaDeSincronizacao): Pair<InfoDaBase, ByteArray>? {
-            val fichas = pasta.listar(BASE).filter { it.endsWith(".json") }.mapNotNull { nome ->
-                pasta.ler("$BASE/$nome")?.let { runCatching { json.decodeFromString(InfoDaBase.serializer(), it.toString(Charsets.UTF_8)) }.getOrNull() }
-            }
-            for (info in fichas.sortedByDescending { it.criadoEm }) {
+            for (info in fichas(pasta).sortedByDescending { it.criadoEm }) {
                 val bytes = pasta.ler("$BASE/${info.arquivo}") ?: continue
                 if (sha256(bytes) == info.sha256) return info to bytes
             }
             return null
         }
+
+        /** As fichas legíveis da pasta base/ (sem conferir os `.nkote`). */
+        suspend fun fichas(pasta: PastaDeSincronizacao): List<InfoDaBase> =
+            pasta.listar(BASE).filter { it.endsWith(".json") }.mapNotNull { nome ->
+                pasta.ler("$BASE/$nome")?.let { runCatching { json.decodeFromString(InfoDaBase.serializer(), it.toString(Charsets.UTF_8)) }.getOrNull() }
+            }
 
         private fun carimbo(millis: Long) = DateTimeFormatter.ofPattern("yyyy-MM-dd-HHmmss").format(Instant.ofEpochMilli(millis).atZone(ZoneId.systemDefault()))
         private fun sha256(bytes: ByteArray) = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
