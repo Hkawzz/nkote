@@ -54,6 +54,7 @@ import com.hkawzz.nkote.ui.Rotas
 import com.hkawzz.nkote.ui.componentes.CampoData
 import com.hkawzz.nkote.ui.componentes.CampoDinheiro
 import com.hkawzz.nkote.ui.componentes.CampoEscolha
+import com.hkawzz.nkote.ui.componentes.DialogoConfirmacao
 import com.hkawzz.nkote.ui.componentes.EscolhaSegmentada
 import com.hkawzz.nkote.ui.componentes.NkBotaoPrimario
 import com.hkawzz.nkote.ui.componentes.NkBotaoSecundario
@@ -82,6 +83,9 @@ object RecursosDaVersao {
     private const val ROTA_EDITAR = "pre-registro/{id}"
     private const val ROTA_CONFIG = "mais/notificacoes-bancos"
     private const val ROTA_NAO_RECONHECIDAS = "mais/nao-reconhecidas"
+    /** v0.12 (item 4): pagar uma conta com a saída e o histórico do sino. */
+    private const val ROTA_PAGAR = "pre-registro/{id}/pagar"
+    private const val ROTA_HISTORICO = "pre-registros/historico"
 
     val itensMais: List<Pair<String, String>> = listOf(ROTA_CONFIG to "Notificações dos bancos")
 
@@ -104,7 +108,18 @@ object RecursosDaVersao {
     fun aoIniciarApp(app: android.app.Application) = SincronizacaoPessoal.iniciar(app)
 
     fun registrarRotas(construtor: NavGraphBuilder, nav: NavHostController) = with(construtor) {
-        composable(ROTA_SINO) { PreRegistrosTela(aoVoltar = { nav.popBackStack() }, aoEditar = { nav.navigate("pre-registro/$it") }) }
+        composable(ROTA_SINO) {
+            PreRegistrosTela(
+                aoVoltar = { nav.popBackStack() }, aoEditar = { nav.navigate("pre-registro/$it") },
+                aoPagarConta = { nav.navigate("pre-registro/$it/pagar") }, aoHistorico = { nav.navigate(ROTA_HISTORICO) },
+            )
+        }
+        composable(ROTA_PAGAR, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
+            PagarContaTela(e.arguments?.getString("id").orEmpty(), aoVoltar = { nav.popBackStack() })
+        }
+        composable(ROTA_HISTORICO) {
+            HistoricoTela(aoVoltar = { nav.popBackStack() }, aoAbrirMovimentacao = { nav.navigate(Rotas.movimentacaoForm(id = it)) })
+        }
         composable(ROTA_EDITAR, arguments = listOf(navArgument("id") { type = NavType.StringType })) { e ->
             PreRegistroTela(e.arguments?.getString("id").orEmpty(), aoVoltar = { nav.popBackStack() })
         }
@@ -128,7 +143,7 @@ private fun rotuloDoBanco(b: String) = runCatching { BancoNotificacao.valueOf(b)
 
 /** O sino: os pré-registros pendentes, do mais recente para o mais antigo. */
 @Composable
-fun PreRegistrosTela(aoVoltar: () -> Unit, aoEditar: (String) -> Unit) {
+fun PreRegistrosTela(aoVoltar: () -> Unit, aoEditar: (String) -> Unit, aoPagarConta: (String) -> Unit = {}, aoHistorico: () -> Unit = {}) {
     val container = LocalContainer.current
     val pendentes by container.notificacoes.observarPendentes().collectAsState(initial = emptyList())
     val visao by container.visao.collectAsState()
@@ -136,8 +151,10 @@ fun PreRegistrosTela(aoVoltar: () -> Unit, aoEditar: (String) -> Unit) {
     var mensagem by remember { mutableStateOf<String?>(null) }
     /** "Já lançado?": os candidatos de cada pré-registro, abertos na própria tela (sem diálogo). */
     val jaLancados = remember { mutableStateMapOf<String, List<Movimentacao>>() }
+    /** v0.12 (item 4.2): ignorar pede confirmação. */
+    var ignorando by remember { mutableStateOf<PreRegistroEntidade?>(null) }
 
-    Subtela(titulo = "Pré-registros", aoVoltar = aoVoltar) { modifier ->
+    Subtela(titulo = "Pré-registros", aoVoltar = aoVoltar, acoes = { TextButton(onClick = aoHistorico) { Text("Histórico") } }) { modifier ->
         Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Espaco.xs), verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
             Text(
                 "Vindos das notificações dos bancos. Nada muda no saldo até você aprovar.",
@@ -174,7 +191,11 @@ fun PreRegistrosTela(aoVoltar: () -> Unit, aoEditar: (String) -> Unit) {
                                     }
                                 }) { Text("Aprovar") }
                                 TextButton(onClick = { aoEditar(p.id) }) { Text("Editar") }
-                                TextButton(onClick = { escopo.launch { container.notificacoes.ignorar(p.id) } }) { Text("Ignorar") }
+                                TextButton(onClick = { ignorando = p }) { Text("Ignorar") }
+                            }
+                            // v0.12 (item 4.1): uma saída pode ter sido o pagamento de uma conta em aberto.
+                            if (p.tipoSugerido == TipoMovimentacao.DESPESA.name) {
+                                TextButton(onClick = { aoPagarConta(p.id) }) { Text("Foi para pagar uma conta") }
                             }
                         } else {
                             Text("Já lançado? Há lançamento parecido:", style = MaterialTheme.typography.labelLarge)
@@ -194,6 +215,150 @@ fun PreRegistrosTela(aoVoltar: () -> Unit, aoEditar: (String) -> Unit) {
                         }
                     }
                 }
+            }
+            Spacer(Modifier.height(Espaco.l))
+        }
+    }
+    ignorando?.let { p ->
+        DialogoConfirmacao(
+            titulo = "Ignorar esta notificação?",
+            texto = "${p.descricao} · ${Dinheiro.formatar(p.valorCentavos)}. Ela fica no histórico, e dá para trazer de volta.",
+            textoConfirmar = "Ignorar",
+            aoConfirmar = { ignorando = null; escopo.launch { container.notificacoes.ignorar(p.id) } },
+            aoCancelar = { ignorando = null },
+        )
+    }
+}
+
+/**
+ * v0.12 (item 4.1, ADR 0046): "Foi para pagar uma conta". Lista o que está em aberto (valor igual
+ * primeiro) e paga pelo fluxo de pagamento que já existe, com a conta, a data e a hora da notificação.
+ * Valor diferente do restante: pergunta o que é a diferença, como na tela de pagar.
+ */
+@Composable
+fun PagarContaTela(id: String, aoVoltar: () -> Unit) {
+    val container = LocalContainer.current
+    val visao by container.visao.collectAsState()
+    val pendentes by container.notificacoes.observarPendentes().collectAsState(initial = null)
+    val p = pendentes?.firstOrNull { it.id == id }
+    var opcoes by remember { mutableStateOf<List<com.hkawzz.nkote.dados.ContaEmAberto>?>(null) }
+    var escolhida by remember { mutableStateOf<com.hkawzz.nkote.dados.ContaEmAberto?>(null) }
+    var classificacao by remember { mutableStateOf<com.hkawzz.nkote.dominio.ClassificacaoDiferenca?>(null) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    val escopo = rememberCoroutineScope()
+    LaunchedEffect(id) { opcoes = container.notificacoes.contasEmAberto(id) }
+
+    Subtela(titulo = "Pagar uma conta", aoVoltar = aoVoltar) { modifier ->
+        val v = visao ?: return@Subtela
+        if (p == null) {
+            Text("Esta notificação já foi tratada.", modifier = modifier.padding(Espaco.l))
+            return@Subtela
+        }
+        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Espaco.xs), verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
+            val conta = p.contaOrigemId?.let { v.conta(it)?.nome } ?: "conta não escolhida"
+            Text(
+                "Saída de ${Dinheiro.formatar(p.valorCentavos)} do $conta, em ${quando(p.quando)}. Escolha o que ela pagou: o NKote lança o pagamento (sem uma despesa a mais).",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Espaco.l),
+            )
+            erro?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Espaco.l)) }
+            val lista = opcoes
+            when {
+                lista == null -> Text("Carregando…", modifier = Modifier.padding(Espaco.l))
+                lista.isEmpty() -> Text("Nada em aberto agora.", modifier = Modifier.padding(Espaco.l))
+                else -> NkCard {
+                    for ((i, o) in lista.withIndex()) {
+                        if (i > 0) NkDivisor()
+                        NkListItem(
+                            titulo = o.descricao,
+                            subtitulo = listOfNotNull(o.tipo.rotulo, o.vencimento?.let { "vence ${Formatos.data(it)}" }, if (o.restante == p.valorCentavos) "mesmo valor" else null).joinToString(" · "),
+                            fim = { NkValor(o.restante) },
+                            aoClicar = { escolhida = o; classificacao = null; erro = null },
+                        )
+                    }
+                }
+            }
+            escolhida?.let { o ->
+                NkCabecalhoSecao("Pagar “${o.descricao}”")
+                // Fatura paga a menos vira abatimento (sem pergunta); conta e parcela perguntam.
+                val diferenca = p.valorCentavos - o.restante
+                val precisa = diferenca > 0 || (diferenca < 0 && o.tipo != com.hkawzz.nkote.dados.TipoContaEmAberto.FATURA)
+                if (precisa) {
+                    Text(
+                        if (diferenca > 0) "Saiu ${Dinheiro.formatar(diferenca)} a mais que o restante. O que é a diferença?"
+                        else "Saiu ${Dinheiro.formatar(-diferenca)} a menos que o restante. O que é a diferença?",
+                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = Espaco.l),
+                    )
+                    val escolhas = com.hkawzz.nkote.dominio.ClassificacaoDiferenca.entries.filter { it.pagouMenos == (diferenca < 0) }
+                    Column(Modifier.padding(horizontal = Espaco.l)) {
+                        CampoEscolha("Diferença", escolhas.map { Opcao<com.hkawzz.nkote.dominio.ClassificacaoDiferenca?>(it, it.rotulo) }, classificacao, { classificacao = it })
+                    }
+                }
+                Column(Modifier.padding(horizontal = Espaco.l)) {
+                    NkBotaoPrimario("Aprovar como pagamento", {
+                        escopo.launch {
+                            when (val r = container.notificacoes.aprovarComoPagamento(id, o, classificacao)) {
+                                is Resultado.Sucesso -> aoVoltar()
+                                is Resultado.Falha -> erro = r.mensagem
+                            }
+                        }
+                    }, habilitado = !precisa || classificacao != null)
+                }
+            }
+            Spacer(Modifier.height(Espaco.l))
+        }
+    }
+}
+
+/**
+ * v0.12 (item 4.2): o histórico do sino. As tratadas dos últimos 30 dias (5 visíveis e "Ver mais"),
+ * com banco, valor, texto, hora e o que foi feito. A ignorada pode voltar; a aprovada abre a movimentação.
+ */
+@Composable
+fun HistoricoTela(aoVoltar: () -> Unit, aoAbrirMovimentacao: (String) -> Unit) {
+    val container = LocalContainer.current
+    val visao by container.visao.collectAsState()
+    val historico by remember { container.notificacoes.observarHistorico() }.collectAsState(initial = emptyList())
+    var todas by remember { mutableStateOf(false) }
+    var erro by remember { mutableStateOf<String?>(null) }
+    val escopo = rememberCoroutineScope()
+
+    Subtela(titulo = "Histórico", aoVoltar = aoVoltar) { modifier ->
+        Column(modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = Espaco.xs), verticalArrangement = Arrangement.spacedBy(Espaco.s)) {
+            Text(
+                "As notificações tratadas nos últimos 30 dias. Ignorar não apaga: dá para trazer de volta.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Espaco.l),
+            )
+            erro?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = Espaco.l)) }
+            if (historico.isEmpty()) Text("Nada tratado nos últimos 30 dias.", modifier = Modifier.padding(Espaco.l))
+            for (p in if (todas) historico else historico.take(5)) {
+                val mov = p.movimentacaoId?.let { m -> visao?.movimentacoes?.firstOrNull { it.id == m } }
+                val feito = when (p.status) {
+                    com.hkawzz.nkote.dados.StatusPreRegistro.APROVADO.name ->
+                        "Aprovada como " + (mov?.let { "${it.tipo.rotulo.lowercase()} “${it.descricao.ifBlank { it.tipo.rotulo }}”" } ?: rotuloDoTipo(p).lowercase())
+                    com.hkawzz.nkote.dados.StatusPreRegistro.IGNORADO.name -> "Ignorada"
+                    else -> "Conciliada com um lançamento já feito"
+                }
+                NkCard {
+                    Column(Modifier.padding(Espaco.m), verticalArrangement = Arrangement.spacedBy(Espaco.xxs)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(feito, style = MaterialTheme.typography.titleSmall)
+                                Text("${rotuloDoBanco(p.banco)} · ${quando(p.quando)}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            NkValor(p.valorCentavos)
+                        }
+                        Text(container.notificacoes.textoDe(p), style = MaterialTheme.typography.bodySmall)
+                        Row {
+                            if (p.status == com.hkawzz.nkote.dados.StatusPreRegistro.IGNORADO.name) {
+                                TextButton(onClick = { escopo.launch { (container.notificacoes.trazerDeVolta(p.id) as? Resultado.Falha)?.let { erro = it.mensagem } } }) { Text("Trazer de volta") }
+                            }
+                            if (mov != null) TextButton(onClick = { aoAbrirMovimentacao(mov.id) }) { Text("Ver movimentação") }
+                        }
+                    }
+                }
+            }
+            if (!todas && historico.size > 5) {
+                TextButton(onClick = { todas = true }, modifier = Modifier.padding(horizontal = Espaco.l)) { Text("Ver mais (${historico.size - 5})") }
             }
             Spacer(Modifier.height(Espaco.l))
         }

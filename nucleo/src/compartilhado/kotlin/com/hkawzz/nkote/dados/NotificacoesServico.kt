@@ -1,6 +1,11 @@
 package com.hkawzz.nkote.dados
 
 import com.hkawzz.nkote.dominio.BancoNotificacao
+import com.hkawzz.nkote.dominio.ClassificacaoDiferenca
+import com.hkawzz.nkote.dominio.Horas
+import com.hkawzz.nkote.dominio.Natureza
+import com.hkawzz.nkote.dominio.StatusObrigacao
+import com.hkawzz.nkote.dominio.TipoEmprestimo
 import com.hkawzz.nkote.dominio.Dinheiro
 import com.hkawzz.nkote.dominio.LeituraNotificacao
 import com.hkawzz.nkote.dominio.Movimentacao
@@ -10,6 +15,7 @@ import com.hkawzz.nkote.dominio.TipoMovimentacao
 import kotlinx.coroutines.flow.Flow
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 
 /** Situação de um pré-registro. */
@@ -26,6 +32,31 @@ data class EdicaoPreRegistro(
     val data: LocalDate,
 )
 
+
+/** v0.12 (item 4.1): o que uma saída pode ter pago. */
+enum class TipoContaEmAberto(val rotulo: String) { CONTA("Conta"), FATURA("Fatura"), PARCELA_CREDIARIO("Parcela"), PARCELA_EMPRESTIMO("Empréstimo") }
+
+/** Uma conta, fatura ou parcela em aberto. Conta e parcela têm [obrigacaoId]; fatura, [contaCreditoId] e [mes]. */
+data class ContaEmAberto(
+    val tipo: TipoContaEmAberto,
+    val descricao: String,
+    val restante: Long,
+    val vencimento: LocalDate?,
+    val obrigacaoId: String? = null,
+    val contaCreditoId: String? = null,
+    val mes: YearMonth? = null,
+) {
+    val chave: String get() = obrigacaoId ?: "$contaCreditoId|$mes"
+
+    companion object {
+        /** Valor igual primeiro; depois as vencidas ou que vencem em até 7 dias; o resto no fim. */
+        fun ordenar(lista: List<ContaEmAberto>, valor: Long, dia: LocalDate): List<ContaEmAberto> = lista.sortedWith(
+            compareBy<ContaEmAberto> { if (it.restante == valor) 0 else if (it.vencimento == null || it.vencimento <= dia.plusDays(7)) 1 else 2 }
+                .thenBy { kotlin.math.abs(it.restante - valor) }
+                .thenBy { it.vencimento ?: LocalDate.MAX },
+        )
+    }
+}
 /** O que aconteceu com uma notificação recebida (para os testes e o registro do serviço). */
 enum class Recebimento { DESCARTADA, REPETIDA, NAO_RECONHECIDA, PRE_REGISTRO, PAREADA }
 
@@ -48,6 +79,10 @@ class NotificacoesServico(
     companion object {
         const val MAX_NAO_RECONHECIDAS = 200
         const val DIAS_NAO_RECONHECIDAS = 30L
+        /** v0.12: até quantos dias à frente uma conta aparece em "Foi para pagar uma conta". */
+        const val DIAS_A_FRENTE = 40L
+        /** v0.12: o histórico do sino mostra as tratadas dos últimos 30 dias. */
+        const val DIAS_HISTORICO = 30L
     }
 
     // ---------------------------------------------------------------- configuração
@@ -236,4 +271,92 @@ class NotificacoesServico(
     }
 
     suspend fun apagarNaoReconhecida(id: String) = naoReconhecidas.apagar(id)
-}
+
+    // ---------------------------------------------------------------- v0.12: pagar uma conta (item 4.1)
+
+    private val pagamentos = PagamentoServico(banco, auditor, relogio)
+    private val pagamentosCredito = PagamentoCreditoServico(banco, auditor, relogio)
+
+    /**
+     * v0.12 (item 4.1, ADR 0046): o que está em aberto e pode ter sido pago por esta saída. Entram
+     * as contas do mês e as atrasadas (A pagar), as faturas de cartão, as parcelas de crediário e as
+     * de empréstimo recebido, até [DIAS_A_FRENTE] dias à frente. Primeiro as de valor igual; depois as
+     * vencidas ou que vencem em até 7 dias; em cada grupo, o valor mais próximo e o vencimento mais cedo.
+     */
+    suspend fun contasEmAberto(id: String): List<ContaEmAberto> {
+        val p = dao.buscar(id) ?: return emptyList()
+        val hoje = relogio.hoje()
+        val v = banco.carregarVisoes(relogio)
+        val limite = hoje.plusDays(DIAS_A_FRENTE)
+        fun perto(d: LocalDate?) = d == null || d <= limite
+        val mes = YearMonth.from(hoje)
+        val l = mutableListOf<ContaEmAberto>()
+        (v.aPagar.pendentesAnteriores(mes, hoje) + v.aPagar.doMes(mes, hoje)).distinctBy { it.obrigacao.id }
+            .filter { it.restante > 0 && it.status != StatusObrigacao.QUITADA }
+            .forEach { l += ContaEmAberto(TipoContaEmAberto.CONTA, it.obrigacao.descricao, it.restante, it.obrigacao.vencimento, obrigacaoId = it.obrigacao.id) }
+        for (c in v.credito.contasDeCredito.filter { !it.arquivada }) when (c.natureza) {
+            Natureza.CARTAO -> v.credito.faturas(c.id, hoje).filter { it.restante > 0 && perto(it.vencimento) }.forEach { f ->
+                l += ContaEmAberto(TipoContaEmAberto.FATURA, "Fatura ${c.nome} (${"%02d/%d".format(f.mes.monthValue, f.mes.year)})", f.restante, f.vencimento, contaCreditoId = c.id, mes = f.mes)
+            }
+            Natureza.CREDIARIO -> v.credito.faturas(c.id, hoje).flatMap { it.parcelas }.filter { it.restante > 0 && perto(it.obrigacao.vencimento) }.forEach { s ->
+                l += ContaEmAberto(TipoContaEmAberto.PARCELA_CREDIARIO, "${c.nome}: ${s.obrigacao.descricao}", s.restante, s.obrigacao.vencimento, obrigacaoId = s.obrigacao.id)
+            }
+            else -> Unit
+        }
+        for (e in v.emprestimos.situacoes(TipoEmprestimo.RECEBIDO, hoje)) for (pa in e.parcelas.filter { it.restante > 0 && perto(it.obrigacao.vencimento) }) {
+            val n = pa.obrigacao.numeroParcela?.let { " (parcela $it/${pa.obrigacao.totalParcelas ?: e.parcelas.size})" }.orEmpty()
+            l += ContaEmAberto(TipoContaEmAberto.PARCELA_EMPRESTIMO, "${e.emprestimo.descricao}$n", pa.restante, pa.obrigacao.vencimento, obrigacaoId = pa.obrigacao.id)
+        }
+        return ContaEmAberto.ordenar(l, p.valorCentavos, dataDe(p))
+    }
+
+    /**
+     * Aprovar uma SAÍDA como o pagamento de [alvo], pelo fluxo de pagamento que já existe (nunca uma
+     * despesa solta a mais): conta = a do banco da notificação ([contaId], se a pessoa mudou), data e
+     * hora da notificação, valor da notificação. Valor diferente do restante segue as regras do
+     * pagamento: sem [classificacao], a falha pede a natureza da diferença.
+     * @return o id da movimentação que saiu da conta (a despesa ou a transferência).
+     */
+    suspend fun aprovarComoPagamento(id: String, alvo: ContaEmAberto, classificacao: ClassificacaoDiferenca?, contaId: String? = null): Resultado<String> {
+        val p = pendente(id) ?: return Resultado.Falha("Pré-registro não encontrado.")
+        if (p.tipoSugerido != TipoMovimentacao.DESPESA.name) return Resultado.Falha("Só uma saída de dinheiro pode ser o pagamento de uma conta.")
+        val conta = contaId ?: p.contaOrigemId ?: return Resultado.Falha("Escolha a conta de onde saiu o dinheiro.")
+        val data = dataDe(p)
+        val hora = Horas.paraMinutos(horaDe(p))
+        val r: Resultado<String> = when (alvo.tipo) {
+            TipoContaEmAberto.CONTA -> when (val x = pagamentos.pagar(alvo.obrigacaoId!!, conta, data, p.valorCentavos, classificacao, hora)) {
+                is Resultado.Falha -> x
+                is Resultado.Sucesso -> Resultado.Sucesso(banco.pagamentoDao().buscar(x.valor)!!.movimentacaoId)
+            }
+            TipoContaEmAberto.FATURA -> pagamentosCredito.pagarFatura(alvo.contaCreditoId!!, alvo.mes!!, conta, data, p.valorCentavos, classificacao, hora)
+            TipoContaEmAberto.PARCELA_CREDIARIO, TipoContaEmAberto.PARCELA_EMPRESTIMO ->
+                pagamentosCredito.pagarParcela(alvo.obrigacaoId!!, conta, data, p.valorCentavos, classificacao, hora)
+        }
+        val movId = when (r) {
+            is Resultado.Falha -> return r
+            is Resultado.Sucesso -> r.valor
+        }
+        banco.withTransaction {
+            val antes = dao.buscar(id)!!
+            mudar(antes, antes.copy(status = StatusPreRegistro.APROVADO.name, movimentacaoId = movId, atualizadoEm = relogio.agora()),
+                "Pré-registro de ${Dinheiro.formatar(p.valorCentavos)} aprovado como pagamento de “${alvo.descricao}”")
+        }
+        return Resultado.Sucesso(movId)
+    }
+
+    // ---------------------------------------------------------------- v0.12: histórico (item 4.2)
+
+    /** As notificações já tratadas (aprovadas, ignoradas ou conciliadas) nos últimos [DIAS_HISTORICO] dias. */
+    fun observarHistorico(): Flow<List<PreRegistroEntidade>> = dao.observarTratadas(relogio.agora() - DIAS_HISTORICO * 24 * 3600 * 1000)
+
+    /** O texto da notificação (título e texto, guardados na chave), para o histórico. */
+    fun textoDe(p: PreRegistroEntidade): String = p.chave.split("|", limit = 4).drop(2).joinToString(" — ").trim()
+
+    /** "Trazer de volta": uma ignorada volta para as pendentes (auditado). */
+    suspend fun trazerDeVolta(id: String): Resultado<Unit> = banco.withTransaction {
+        val antes = dao.buscar(id)?.takeIf { it.excluidoEm == null && it.status == StatusPreRegistro.IGNORADO.name }
+            ?: return@withTransaction Resultado.Falha("Só uma notificação ignorada pode voltar.")
+        mudar(antes, antes.copy(status = StatusPreRegistro.PENDENTE.name, atualizadoEm = relogio.agora()),
+            "Pré-registro de ${Dinheiro.formatar(antes.valorCentavos)} trazido de volta")
+        Resultado.Sucesso(Unit)
+    }}
