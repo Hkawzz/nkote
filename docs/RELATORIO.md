@@ -6,19 +6,20 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.12.0 | 17/12/2026 | Banco 12: hora nas movimentações; "Falta pagar" nos cartões; pagar uma conta pela notificação e histórico do sino (pessoal); versão pessoal assinada com a chave oficial (PC 0.4.0) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.12.0) |
 | v0.11.3 | 14/12/2026 | O celular pede ao Drive a lista nova antes de ler e avisa quando faltam arquivos do PC (inclui a 0.11.2; PC 0.2.4) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.3) |
 | v0.11.2 | 10/12/2026 | Não publicada (entrou na v0.11.3): o celular sincroniza logo depois de cada lançamento e espera o Drive quando ele avisa que está carregando | — |
 | v0.11.1 | 10/12/2026 | Correção da sincronização: as duas pastas "lotes" que o Drive criou valem como uma só (PC 0.2.1) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.1) |
 | v0.11.0 | 10/12/2026 | Banco 11 e sincronização entre o celular e o PC pela pasta do Drive (versão pessoal); app de PC 0.2.0 lança, paga e edita | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.0) |
 | v0.10.1 | 10/12/2026 | O APK do GitHub passa a ser a versão play (sem notificações nem PC), por causa do bloqueio do Play Protect | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.1) |
 | v0.10.0 | 08/12/2026 | Módulo compartilhado com o PC e cópia para o PC na pasta do Drive (versão pessoal); app de PC 0.1.0 só leitura, no repositório privado | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.10.0) |
-| v0.9.0 | 29/11/2026 | Os 10 itens do teste da v0.8: atrasos, caixinhas com partes, filtros, Início, excedente em parcelas antigas e pré-registros pelas notificações (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.9.0) |
+| v0.9.0 | 29/11/2026 | Os 10 itens do teste da v0.8: atrasos, caixinhas com partes, filtros, Início, excedente em parcelas antigas e pré-registros pelas notificações (em uso desde 29/11) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.9.0) |
 | v0.8.1 | 24/11/2026 | Logo novo (opção 3A): ícone adaptável, selo DEBUG no app de teste e assinatura no Sobre | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.1) |
-| v0.8.0 | 24/11/2026 | NKote: saldo sem cheque especial, caixinhas, Início completa, backup automático e AAB (em validação no app de debug) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.0) |
-| v0.7.0 | 23/11/2026 | Objetivos e reservas, Guardado real no Saldo disponível e roteiro do teste profundo (em validação no app de debug) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.7.0) |
-| v0.6.0 | 23/11/2026 | Compras com juros, parcelas antecipadas, excluir e arquivar, e o assistente Preparar próximo mês (em validação no app de debug) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.6.0) |
-| v0.5.0 | 23/11/2026 | Empréstimos (J1 e K2), Resumo da Início pelo fluxo, Saldo disponível e ajuda "?" (em validação no app de debug) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.5.0) |
-| v0.4.0 | 23/11/2026 | Cartões e crediários, categorias com ícone, nova Início e Análises (em validação no app de debug) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.4.0) |
+| v0.8.0 | 24/11/2026 | NKote: saldo sem cheque especial, caixinhas, Início completa, backup automático e AAB (em uso desde 24/11) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.8.0) |
+| v0.7.0 | 23/11/2026 | Objetivos e reservas, Guardado real no Saldo disponível e roteiro do teste profundo (em uso desde 23/11) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.7.0) |
+| v0.6.0 | 23/11/2026 | Compras com juros, parcelas antecipadas, excluir e arquivar, e o assistente Preparar próximo mês (em uso desde 23/11) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.6.0) |
+| v0.5.0 | 23/11/2026 | Empréstimos (J1 e K2), Resumo da Início pelo fluxo, Saldo disponível e ajuda "?" (em uso desde 23/11) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.5.0) |
+| v0.4.0 | 23/11/2026 | Cartões e crediários, categorias com ícone, nova Início e Análises (em uso desde 23/11) | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.4.0) |
 | v0.3.0 | 22/11/2026 | Contas a pagar (fixas, avulsas, botão Pagar) e visual refinado | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.3.0) |
 | v0.2.0 | 22/11/2026 | Backup e restauração | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.2.0) |
 | v0.1.1 | 22/11/2026 | Valor estilo app de banco, transições e saldo por conta na Início | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.1) |
@@ -27,6 +28,33 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
+## v0.12.0 - Hora nas movimentações, "Falta pagar" e notificações que pagam contas
+
+**De onde veio:** o briefing de 16/12/2026, com os achados do uso real. O celular v0.12.0 e o PC 0.4.0 saem juntos.
+
+**O que entrou:**
+- **"Falta pagar" nos cartões (PR #93):** o número grande é o que falta pagar (compra + juros), com "R$ X da compra + R$ Y de juros" embaixo. O quadro "Juros a pagar" saiu. Faturas abertas e futuras seguem o vencimento; as pagas ficam recolhidas em "Pagas (N)". Nenhum cálculo mudou.
+- **Hora nas movimentações (PR #94, ADR 0045, banco 12):**
+  - nova coluna `hora` (minutos desde a meia-noite, pode ficar vazia); migração 11 → 12 só acrescenta a coluna, então as antigas ficam sem hora e nenhum valor muda;
+  - formulário com data e hora (nova = hora de agora; "Sem hora" limpa); listas com a hora e, no mesmo dia, a mais recente primeiro;
+  - pagamentos (conta, fatura, parcela), compras, empréstimos, caixinhas e pré-registros aprovados guardam a hora;
+  - a sincronização leva a hora; um aparelho ainda no banco 11 **pausa** ao ver um lote 12, sem perder nada;
+  - no PC, o banco é copiado para `antes-de-migrar` antes de migrar.
+- **Notificações (só na versão pessoal, PR #95, ADR 0046):**
+  - "Foi para pagar uma conta": a despesa da notificação paga uma conta, fatura ou parcela em aberto (as de valor igual aparecem primeiro), sem criar despesa a mais;
+  - ignorar pede confirmação; o sino ganhou o Histórico (30 dias), com "Trazer de volta" e atalho para a movimentação criada.
+- **Versão pessoal assinada:** a partir desta versão, o APK pessoal sai assinado com a chave oficial (`com.hkawzz.nkote`), gerado só no computador do dono. A troca do app de debug está em [`roteiro-troca-para-pessoal-assinado.md`](roteiro-troca-para-pessoal-assinado.md).
+- **ADR 0044:** o dono confirmou em 14/12 que o Drive atende o pedido de lista nova e que a sincronização funciona nos dois sentidos.
+
+**Testes:**
+- `MigracaoV12Test` (migração com dados fictícios fiéis e matriz de backup v8 a v12), `MigracaoPcV12Test`, `HoraTest`;
+- `SincronizacaoTest`: a hora vai nos lotes; aparelho no banco 11 pausa;
+- `NotificacoesPagarContaTest` e `SinoUiTest` (ignorar → histórico → trazer de volta);
+- os testes antigos de migração só ignoram a coluna nova; nenhuma regra mudou;
+- a versão play passa no `verificarManifestoPlay` e no `verificarClassesPlay`;
+- PC 0.4.0: 72 testes passam, e o pacote foi aberto numa cópia dos dados do dono (banco migrou para 12, cópia antes de migrar completa).
+
+---
 ## v0.11.3 - O Drive do celular não entregava a lista nova
 
 **O que aconteceu (13/12/2026):** o que era lançado no celular chegava ao PC, mas o que era lançado no PC não chegava ao celular.
@@ -99,7 +127,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
-## v0.11.0 (em validação) - NKote para PC, fase 2: sincronização
+## v0.11.0 (em uso desde 10/12) - NKote para PC, fase 2: sincronização
 
 **Objetivo:** o PC deixa de só ler. Ele lança, paga e edita, e o celular e o PC ficam com os mesmos dados, trocando as alterações por uma pasta do Google Drive, sem servidor nem login. Fonte: o briefing da fase 2 (seção 5 do briefing do PC). O app de PC fica no repositório privado; aqui ficam o banco 11, o motor de sincronização (no `:nucleo`) e a tela do celular (só na versão pessoal).
 
@@ -155,7 +183,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
-## v0.10.0 (em validação) - NKote para PC, fase 1 (só leitura)
+## v0.10.0 (em uso desde 08/12) - NKote para PC, fase 1 (só leitura)
 
 **Objetivo:** um app de computador (Windows) que mostra os mesmos dados do celular, a partir de uma cópia que o celular deixa numa pasta do Google Drive. Fonte: `planejamento/briefing-pc-autonomo.md`. O app de PC fica num repositório privado; aqui ficam só o módulo compartilhado e a cópia para o PC (versão pessoal).
 
@@ -186,7 +214,9 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
-## v0.9.0 (em validação) - Achados do teste da v0.8
+## v0.9.0 (em uso desde 29/11) - Achados do teste da v0.8
+
+> Pendente: os modelos de notificação de compra no cartão, débito, boleto e pagamento de fatura (formatos ainda não vistos).
 
 **Objetivo:** os 10 itens do teste da v0.8 feito pelo dono em 24/11/2026 (exceção aprovada à regra "nada novo antes da v1.0"). Fonte: `planejamento/briefing-v0.9-autonomo.md`.
 
@@ -259,7 +289,7 @@ No total, **303 testes** na versão pessoal, todos passando. APK de debug `nkote
 
 ---
 
-## v0.8.0 (em validação) - NKote: saldo sem cheque especial, caixinhas, Início completa e backup automático
+## v0.8.0 (em uso desde 24/11) - NKote: saldo sem cheque especial, caixinhas, Início completa e backup automático
 
 **Objetivo:** a versão do teste profundo e do teste fechado na Play. Novo nome, **NKote**; saída sem saldo recusada (R1); objetivos como caixinhas de verdade (R2), com a conversão dos objetivos da v0.7 (V3); exclusões protegidas que sempre respondem (D1, D2); Início completa (V1); backup automático (V2); AAB e Mais → Sobre para a Play (G). Fontes: `planejamento/briefing-v0.8-autonomo.md` (prevalece), `proposta-execucao-v0.8.md`, `achados-teste-v0.7.md` e `logo/LEIA-ME-logo.md`.
 
@@ -332,7 +362,7 @@ No total, **271 testes**, todos passando (suíte completa local e no CI).
 
 ---
 
-## v0.7.0 (em validação) - Objetivos e reservas
+## v0.7.0 (em uso desde 23/11) - Objetivos e reservas
 
 **Objetivo:** a aba Objetivos (reservas virtuais sobre o dinheiro próprio), o Guardado de verdade no Saldo disponível, a seção Objetivos nas Análises, e a preparação do teste profundo (roteiro e registro de problemas). Fontes: `planejamento/briefing-v0.7-autonomo.md` (prevalece) e `planejamento/proposta-execucao-v0.7.md`.
 
@@ -384,7 +414,7 @@ No total, **244 testes** (231 da v0.6 + 13 novos), todos passando.
 
 ---
 
-## v0.6.0 (em validação) - Ajustes dos testes e Preparar próximo mês
+## v0.6.0 (em uso desde 23/11) - Ajustes dos testes e Preparar próximo mês
 
 **Objetivo:** os ajustes encontrados nos testes da v0.5 (compra com juros, parcelas antecipadas antes do app, excluir e arquivar cartões e pessoas, numeração do empréstimo anterior) e o assistente **Preparar próximo mês**. Fontes: `planejamento/briefing-v0.6-autonomo.md` e `planejamento/analise-ajustes-pos-testes-v0.6.md`.
 
@@ -457,7 +487,7 @@ No total, **231 testes** (201 da v0.5 + 30 novos), todos passando.
 
 ---
 
-## v0.5.0 (em validação) - Empréstimos, Resumo pelo fluxo e ajuda "?"
+## v0.5.0 (em uso desde 23/11) - Empréstimos, Resumo pelo fluxo e ajuda "?"
 
 **Objetivo:** empréstimos recebidos (eu devo) e concedidos (me devem), com juros J1 e K2; o Resumo da Início pelo fluxo do dinheiro próprio; o Saldo disponível; a ajuda "?"; e refinos das Análises. Fontes: `planejamento/especificacao-v0.5.0.md` e `planejamento/briefing-v0.5-autonomo.md` (decisões D1 a D5).
 
@@ -526,7 +556,7 @@ No total, **231 testes** (201 da v0.5 + 30 novos), todos passando.
 
 ---
 
-## v0.4.0 (em validação) — Cartões, crediários, categorias com ícone, nova Início e Análises
+## v0.4.0 (em uso desde 23/11) — Cartões, crediários, categorias com ícone, nova Início e Análises
 
 **Objetivo:** cartões de crédito e crediários (compras parceladas, faturas, pagamento total, parcial ou por compras), categorias com ícone e cor, design system v2, a nova tela Início e a tela de Análises. Fontes: `planejamento/proposta-execucao-v0.4.md` (revisão 2), `planejamento/briefing-v0.4-autonomo.md` e `planejamento/adendo-inicio-v0.4.md`.
 

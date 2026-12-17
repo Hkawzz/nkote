@@ -1,6 +1,6 @@
 # 0044. Pedir ao Drive a lista nova antes de ler (v0.11.3, PC 0.2.4)
 
-Data: 14/12/2026 · Situação: aceita, **esperando o teste no celular do dono** (ver "Resultado no aparelho")
+Data: 14/12/2026 · Situação: aceita e **confirmada no celular do dono em 14/12/2026** (ver "Resultado no aparelho")
 
 ## Contexto
 Em 13/12/2026, o celular → PC funcionava, mas o PC → celular não:
@@ -32,12 +32,11 @@ Em 13/12/2026, o celular → PC funcionava, mas o PC → celular não:
 - O teste só lê. Pedir a lista nova não grava nem apaga nada.
 
 ## Resultado no aparelho
-Ainda não há resultado. Ele vem do celular do dono, porque o provedor do Drive não roda no computador. Ninguém instala nada no celular do dono além dele mesmo. **A preencher depois do teste:**
-- O Drive devolveu `true` no `refresh`? (linha "Pedido de lista nova ao Drive" do "Testar pasta")
-- A lista mudou depois do pedido?
-- O roteiro curto (lançar no PC, esperar 2 min sem abrir o Drive, "Sincronizar agora") trouxe o lançamento nas 3 vezes?
+**Funcionou.** O dono testou no próprio celular em 14/12/2026, com a v0.11.3 e o PC 0.2.4:
+- o Drive do celular **atende** o pedido de lista nova ("Pedido de lista nova ao Drive: aceito");
+- o que foi lançado no PC chegou ao celular sem abrir o app do Drive, e o do celular chegou ao PC: a sincronização funciona **nos dois sentidos**.
 
-Se o Drive recusar ou a lista não mudar, **não se implementa mais nada por conta própria.** As alternativas vão para o dono decidir:
+As alternativas abaixo ficam só registradas, caso o Drive mude de comportamento um dia. Se isso acontecer, **não se implementa nada por conta própria**; o dono decide entre:
 - **(a) Syncthing:** uma pasta do celular espelhada direto com uma do PC, sem nuvem e sem login.
 - **(b) API do Google Drive, com login.**
 
