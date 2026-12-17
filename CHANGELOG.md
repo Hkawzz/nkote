@@ -4,6 +4,22 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.12.0] - 2026-12-17
+
+> **Antes de atualizar, faça um backup** (Mais → Backup → Fazer backup agora) e guarde o arquivo fora do celular.
+> O banco de dados muda para a **versão 12** (as movimentações ganham hora). A atualização migra sozinha; as movimentações antigas ficam sem hora e nenhum valor muda. Instala por cima do NKote (mesma assinatura).
+> Quem usa o NKote para PC: atualize o celular e o PC (0.4.0) **no mesmo dia**. Enquanto um estiver na versão antiga, a sincronização fica pausada, sem perder nada.
+
+### Novo
+- **Hora nas movimentações:** o formulário tem a hora ao lado da data (uma nova vem com a hora de agora; dá para deixar sem hora). As listas mostram a hora e, no mesmo dia, a mais recente vem primeiro. Pagamentos de contas, faturas e parcelas também guardam a hora.
+- **Cartões:** o número grande é o **"Falta pagar"**, com "R$ X da compra + R$ Y de juros" embaixo. O quadro "Juros a pagar" saiu. As faturas em aberto seguem a ordem do vencimento, e as pagas ficam numa seção recolhida "Pagas (N)".
+- Só na versão pessoal (notificações dos bancos):
+  - "**Foi para pagar uma conta**": uma despesa da notificação paga uma conta, fatura ou parcela em aberto, sem criar uma despesa a mais.
+  - Ignorar pede confirmação, e o sino ganhou um **Histórico** dos últimos 30 dias, com "Trazer de volta" e atalho para a movimentação criada.
+
+### Mudou
+- Backups antigos (bancos 8 a 11) continuam restaurando; as movimentações vêm sem hora.
+
 ## [0.11.3] - 2026-12-14
 
 > O banco de dados **não muda** (continua na versão 11). Instala por cima do NKote (mesma assinatura).
