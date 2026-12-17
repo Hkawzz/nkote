@@ -41,7 +41,11 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import com.hkawzz.nkote.NkPayAplicacao
+import com.hkawzz.nkote.dados.AoLigar
+import com.hkawzz.nkote.dados.ArquivoDePresencas
+import com.hkawzz.nkote.dados.MotivoDaBase
 import com.hkawzz.nkote.dados.CopiasAntesDeSincronizar
+import com.hkawzz.nkote.dados.InfoDaBase
 import com.hkawzz.nkote.dados.PastaDeSincronizacao
 import com.hkawzz.nkote.dados.mesmoNomeDePasta
 import com.hkawzz.nkote.dados.Sincronizador
@@ -59,6 +63,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -340,6 +345,28 @@ object SincronizacaoPessoal {
 
     @Volatile private var sincronizador: Sincronizador? = null
     @Volatile private var uriDoSincronizador: String? = null
+    @Volatile private var pastaDoSincronizador: PastaDaSincronizacaoAndroid? = null
+
+    /** v0.13 (ADR 0048): as presenças dos outros aparelhos lidas na última sincronização (o selo lê daqui). */
+    fun presencas(context: Context) = ArquivoDePresencas(File(context.applicationContext.filesDir, "presencas.json"))
+
+    /**
+     * v0.13 (ADR 0047): a base que o outro aparelho publicou depois que este entrou (começou do zero,
+     * ficou com os dados dele ou ligou de novo). A Início mostra a faixa; nada muda sem o dono confirmar.
+     */
+    val baseNova = MutableStateFlow<InfoDaBase?>(null)
+
+    /** A pasta da sincronização (a mesma do sincronizador), para a base nova e o "Ligar". */
+    fun pasta(context: Context, c: com.hkawzz.nkote.AppContainer): PastaDaSincronizacaoAndroid? =
+        sincronizador(context, c)?.let { pastaDoSincronizador }
+
+    /** Sincroniza e confere se o outro aparelho publicou uma base nova. Usado por todos os caminhos. */
+    suspend fun sincronizarAgora(context: Context, c: com.hkawzz.nkote.AppContainer): Sincronizador.Resultado? {
+        val s = sincronizador(context, c) ?: return null
+        val r = s.sincronizar()
+        if (r.situacao != Sincronizador.Situacao.FALHA) runCatching { baseNova.value = s.baseNovaNaPasta() }
+        return r
+    }
 
     /** Um por processo: a cópia "antes do primeiro lote" é feita uma vez por sessão. */
     fun sincronizador(context: Context, c: com.hkawzz.nkote.AppContainer): Sincronizador? {
@@ -347,8 +374,9 @@ object SincronizacaoPessoal {
         val uri = pastaUri(app) ?: return null
         sincronizador?.takeIf { uriDoSincronizador == uri }?.let { return it }
         val copias = CopiasAntesDeSincronizar(File(app.filesDir, "antes-de-sincronizar"), c.backup, c.relogio)
-        return Sincronizador(c.banco, c.relogio, PastaDaSincronizacaoAndroid(app, uri), copiaAntesDeAplicar = { copias.fazer() })
-            .also { sincronizador = it; uriDoSincronizador = uri }
+        val pasta = PastaDaSincronizacaoAndroid(app, uri)
+        return Sincronizador(c.banco, c.relogio, pasta, copiaAntesDeAplicar = { copias.fazer() }, presencas = presencas(app))
+            .also { sincronizador = it; uriDoSincronizador = uri; pastaDoSincronizador = pasta }
     }
 
     fun agora(context: Context) {
@@ -362,6 +390,13 @@ object SincronizacaoPessoal {
     }
 
     fun cancelarPeriodica(context: Context) = WorkManager.getInstance(context).cancelUniqueWork("sincronizar-15min")
+
+    /** Desliga sem depender da pasta (ela pode ter sumido). Cada aparelho fica com os seus dados. */
+    suspend fun desligar(context: Context, c: com.hkawzz.nkote.AppContainer) {
+        Sincronizador(c.banco, c.relogio, PastaVazia).desligar()
+        cancelarPeriodica(context)
+        baseNova.value = null
+    }
 
     /** Ao abrir o app e ao ir para segundo plano (a tarefa sai logo se estiver desligada); a cada 15 min se ligada. */
     fun iniciar(app: android.app.Application) {
@@ -394,14 +429,14 @@ object SincronizacaoPessoal {
     /** Dentro do app (sem o WorkManager, que pode atrasar). Desligada: sai sem fazer nada. */
     private suspend fun sincronizarAqui(app: android.app.Application, c: com.hkawzz.nkote.AppContainer) {
         if (pastaUri(app) == null) return
-        withContext(Dispatchers.IO) { runCatching { sincronizador(app, c)?.sincronizar() } }
+        withContext(Dispatchers.IO) { runCatching { sincronizarAgora(app, c) } }
     }
 }
 
 class SincronizacaoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? NkPayAplicacao ?: return Result.success()
-        runCatching { SincronizacaoPessoal.sincronizador(app, app.container)?.sincronizar() }
+        runCatching { SincronizacaoPessoal.sincronizarAgora(app, app.container) }
         // O resultado fica registrado no banco; a tarefa termina como sucesso para não repetir sem fim.
         return Result.success()
     }
@@ -419,8 +454,25 @@ fun SecaoSincronizacaoPessoal() {
     var rodando by remember { mutableStateOf(false) }
     var mensagem by remember { mutableStateOf<String?>(null) }
     var confirmarDesligar by remember { mutableStateOf(false) }
+    // v0.13 (ADR 0047): os dois têm dados diferentes; o dono escolhe.
+    var conflito by remember { mutableStateOf<AoLigar.Conflito?>(null) }
     val pasta = remember(versao) { SincronizacaoPessoal.pastaUri(context) }
     val sugerida by produceState<String?>(null) { value = container.backupAutomatico.atual().pastaUri }
+
+    fun ligador(): LigarNoCelular {
+        val s = SincronizacaoPessoal.sincronizador(context, container) ?: error("Escolha a pasta primeiro.")
+        return LigarNoCelular(context, container, s, SincronizacaoPessoal.pasta(context, container)!!)
+    }
+
+    /** Roda [acao] fora da tela; a mensagem que ela devolve aparece no cartão. */
+    fun rodar(acao: suspend () -> String?) {
+        rodando = true; mensagem = null
+        escopo.launch {
+            mensagem = runCatching { withContext(Dispatchers.IO) { acao() } }.getOrElse { "Não foi possível: ${it.message ?: it.javaClass.simpleName}" }
+            if (SincronizacaoPessoal.pastaUri(context) != null && container.banco.estadoDaSincronizacaoDao().buscar() != null) SincronizacaoPessoal.agendarPeriodica(context)
+            rodando = false
+        }
+    }
 
     val escolher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
         if (uri != null) {
@@ -429,21 +481,18 @@ fun SecaoSincronizacaoPessoal() {
         }
     }
     // Ligar exige um backup manual feito AGORA (o arquivo que a pessoa guarda), antes de qualquer coisa.
+    // v0.13: depois, o que fazer depende da pasta e dos dados daqui (a tabela da ADR 0047).
     val backupELigar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri == null) { mensagem = "Sem o backup, a sincronização não foi ligada."; return@rememberLauncherForActivityResult }
-        rodando = true; mensagem = null
-        escopo.launch {
-            mensagem = runCatching {
-                withContext(Dispatchers.IO) {
-                    context.contentResolver.openOutputStream(uri)?.use { container.backup.exportar(it) } ?: error("Não foi possível gravar o backup.")
-                    val s = SincronizacaoPessoal.sincronizador(context, container) ?: error("Escolha a pasta primeiro.")
-                    s.ligar("celular") { container.backup.exportar(it, marcarComoUltimo = false) }
-                    s.sincronizar()
-                }
-                SincronizacaoPessoal.agendarPeriodica(context)
-                "Backup salvo e sincronização ligada. Agora abra o NKote do PC e escolha a mesma pasta NKote-Sync."
-            }.getOrElse { "Não foi possível ligar: ${it.message}" }
-            rodando = false
+        rodar {
+            context.contentResolver.openOutputStream(uri)?.use { container.backup.exportar(it) } ?: error("Não foi possível gravar o backup.")
+            val l = ligador()
+            when (val a = l.avaliar()) {
+                AoLigar.PastaVazia -> { l.publicar(); "Backup salvo e sincronização ligada. Este celular foi o primeiro: agora ligue no NKote do PC, com a mesma pasta NKote-Sync." }
+                is AoLigar.Importar -> { l.importar(a.info, a.bytes); "Backup salvo e sincronização ligada. Os dados que estavam na pasta chegaram a este celular." }
+                is AoLigar.JaIguais -> { l.entrar(a.info); "Backup salvo e sincronização ligada. Os dois já tinham os mesmos dados." }
+                is AoLigar.Conflito -> { conflito = a; "Backup salvo. Os dois têm dados diferentes: escolha com quais ficar." }
+            }
         }
     }
 
@@ -453,7 +502,7 @@ fun SecaoSincronizacaoPessoal() {
             val e = estado
             if (e == null) {
                 Text(
-                    "O celular e o NKote do computador ficam com os mesmos dados: o que você lançar num aparece no outro. Tudo passa por uma subpasta NKote-Sync da pasta escolhida (use uma pasta do Google Drive). Para ligar, o app pede um backup antes.",
+                    "O celular e o NKote do computador ficam com os mesmos dados: o que você lançar num aparece no outro. Tudo passa por uma subpasta NKote-Sync da pasta escolhida (use uma pasta do Google Drive). Pode ligar primeiro aqui ou no PC. Para ligar, o app pede um backup antes.",
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 if (pasta == null && sugerida != null) {
@@ -481,27 +530,19 @@ fun SecaoSincronizacaoPessoal() {
                     Text("Atenção: depois de sincronizar, ${a.nome} ficou com ${Dinheiro.formatar(a.saldo)}. Confira os lançamentos dos dois aparelhos.", style = MaterialTheme.typography.bodySmall, color = Amarelo)
                 }
                 NkBotaoPrimario("Sincronizar agora", {
-                    rodando = true
-                    escopo.launch {
-                        val r = withContext(Dispatchers.IO) { SincronizacaoPessoal.sincronizador(context, container)?.sincronizar() }
-                        mensagem = when (r?.situacao) {
+                    rodar {
+                        val r = SincronizacaoPessoal.sincronizarAgora(context, container)
+                        when (r?.situacao) {
                             Sincronizador.Situacao.OK -> "Sincronizado: ${r.enviados} enviada(s), ${r.aplicados} recebida(s)."
                             null -> "Escolha a pasta de novo."
                             else -> null
                         }
-                        rodando = false
                     }
                 }, habilitado = !rodando)
-                NkBotaoSecundario("Desligar", { confirmarDesligar = true }, habilitado = !rodando)
+                NkBotaoSecundario("Desligar a sincronização", { confirmarDesligar = true }, habilitado = !rodando)
             }
             if (pasta != null) {
-                NkBotaoSecundario("Testar pasta", {
-                    rodando = true
-                    escopo.launch {
-                        mensagem = withContext(Dispatchers.IO) { PastaDaSincronizacaoAndroid(context, pasta).testar() }
-                        rodando = false
-                    }
-                }, habilitado = !rodando)
+                NkBotaoSecundario("Testar pasta", { rodar { PastaDaSincronizacaoAndroid(context, pasta).testar() } }, habilitado = !rodando)
             }
             Text(
                 "As cópias nkote-pc antigas continuam na pasta NKote-PC; o celular não cria mais nenhuma.",
@@ -510,15 +551,33 @@ fun SecaoSincronizacaoPessoal() {
             mensagem?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
         }
     }
+    conflito?.let { cf ->
+        DialogoDeConflito(
+            cf, rodando,
+            aoFicarComCelular = {
+                conflito = null
+                rodar { ligador().publicar(MotivoDaBase.ESCOLHA); "Pronto: a pasta agora tem os dados deste celular. No PC aparece um aviso, e ele só troca os dados de lá quando você confirmar (guardando antes uma cópia)." }
+            },
+            aoFicarComPc = {
+                conflito = null
+                rodar { val (onde, _) = ligador().ficarComOsDaPasta(cf.info, cf.bytes); "Pronto: este celular agora tem os dados do PC. Os dados de antes ficaram em $onde." }
+            },
+            aoComecarDoZero = {
+                conflito = null
+                rodar { val (onde, _) = ligador().comecarDoZero(); "Pronto: este celular começou do zero. Os dados de antes ficaram em $onde. No PC, confirme o aviso \"O outro aparelho começou do zero\"." }
+            },
+            aoCancelar = { conflito = null; mensagem = "Nada foi ligado. Os dados daqui e os da pasta continuam como estavam." },
+        )
+    }
     if (confirmarDesligar) {
         AlertDialog(
             onDismissRequest = { confirmarDesligar = false },
             title = { Text("Desligar a sincronização?") },
-            text = { Text("Nada é apagado, nem aqui nem na pasta. Para ligar de novo, o app faz uma base nova e o PC precisa importá-la outra vez.") },
+            text = { Text("Cada aparelho continua com os seus dados e segue sozinho. Nada é apagado, nem aqui nem na pasta. Para ligar de novo, use \"Fazer backup e ligar\".") },
             confirmButton = {
                 TextButton({
                     confirmarDesligar = false
-                    escopo.launch { Sincronizador(container.banco, container.relogio, PastaVazia).desligar(); SincronizacaoPessoal.cancelarPeriodica(context) }
+                    escopo.launch { SincronizacaoPessoal.desligar(context, container) }
                 }) { Text("Desligar") }
             },
             dismissButton = { TextButton({ confirmarDesligar = false }) { Text("Cancelar") } },

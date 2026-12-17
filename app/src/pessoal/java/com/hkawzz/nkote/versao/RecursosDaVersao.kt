@@ -100,6 +100,14 @@ object RecursosDaVersao {
         }
     }
 
+    /** v0.13 (item 4, ADR 0049): o selo da sincronização e o botão de atualizar, na Início. */
+    @Composable
+    fun SeloDaSincronizacao() = SeloNaInicio()
+
+    /** v0.13 (item 2, ADR 0047): a faixa "o outro aparelho começou de novo", na Início. */
+    @Composable
+    fun AvisosDaSincronizacao() = FaixaDaBaseNova()
+
     /** v0.11 (ADR 0043): Mais → Backup → "Sincronizar com o PC" (substitui a cópia para o PC da v0.10). */
     @Composable
     fun SecaoComputador() = SecaoSincronizacaoPessoal()

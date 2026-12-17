@@ -19,6 +19,13 @@ object RecursosDaVersao {
 
     fun registrarRotas(construtor: NavGraphBuilder, nav: NavHostController) = Unit
 
+    /** v0.13 (ADR 0049): o selo e a faixa da sincronização são só da versão pessoal. */
+    @Composable
+    fun SeloDaSincronizacao() = Unit
+
+    @Composable
+    fun AvisosDaSincronizacao() = Unit
+
     /** v0.10 (ADR 0040): a cópia para o PC é só da versão pessoal. */
     @Composable
     fun SecaoComputador() = Unit
