@@ -1,6 +1,8 @@
 # Release: ao criar uma tag v* (ex.: v0.1.0), compila o APK de release,
 # assina com a keystore guardada nos GitHub Secrets e publica uma GitHub Release
-# com o NKote-vX.Y.Z.apk (versão play: sem notificações nem PC) e o nkote-vX.Y.Z.aab (Play, mesma assinatura).\n# O APK da versão pessoal NUNCA é montado nem anexado aqui.
+# com o NKote-vX.Y.Z.apk (versão github: sem notificações nem PC, com o atualizador pelas Releases) e o
+# nkote-vX.Y.Z.aab (versão play: sem atualizador; mesma assinatura e mesmo applicationId).
+# O APK da versão pessoal NUNCA é montado nem anexado aqui.
 # e as notas tiradas do CHANGELOG.md.
 #
 # Segurança: este workflow FALHA se a keystore não estiver configurada.
@@ -89,15 +91,16 @@ jobs:
           NKPAY_KEY_ALIAS: ${{ secrets.NKPAY_KEY_ALIAS }}
           NKPAY_KEY_PASSWORD: ${{ secrets.NKPAY_KEY_PASSWORD }}
         run: >
-          ./gradlew testPessoalDebugUnitTest :nucleo:jvmTest assemblePlayRelease bundlePlayRelease verificarManifestoPlay verificarClassesPlay --console=plain
+          ./gradlew testPessoalDebugUnitTest :nucleo:jvmTest :app:testGithubDebugUnitTest --tests "com.hkawzz.nkote.atualizador.*" assembleGithubRelease bundlePlayRelease verificarManifestoPlay verificarClassesPlay --console=plain
           -PnkpayVersion=${{ steps.versao.outputs.versao }}
 
       - name: Verificar a assinatura e renomear o APK
         env:
           VERSAO: ${{ steps.versao.outputs.versao }}
         run: |
-          # v0.10.1 (ADR 0041): o APK das Releases é a versão play (sem notificações nem PC). O pessoal nunca vai ao GitHub.
-          APK="app/build/outputs/apk/play/release/app-play-release.apk"
+          # v0.13 (ADR 0041): o APK das Releases é a versão github (sem notificações nem PC; atualizador pelas
+          # Releases). O pessoal nunca vai ao GitHub; a play só sai como AAB.
+          APK="app/build/outputs/apk/github/release/app-github-release.apk"
           test -f "$APK" || { echo "::error::APK assinado não encontrado (assinatura falhou?)"; exit 1; }
           APKSIGNER="$ANDROID_HOME/build-tools/37.0.0/apksigner"
           "$APKSIGNER" verify --print-certs "$APK" | tee assinatura.txt

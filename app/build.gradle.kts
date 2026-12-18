@@ -87,13 +87,25 @@ android {
         }
     }
 
-    // v0.9 (item 10, ADR 0037): duas versões com o MESMO applicationId e o mesmo banco.
-    // pessoal: APK das Releases (e o app de debug), com a leitura das notificações dos bancos.
-    // play: AAB para a Play, SEM o serviço de notificações, a permissão, o sino e as telas disso.
+    // v0.9 (item 10, ADR 0037) e v0.13 (item 11, ADR 0041): três versões com o MESMO applicationId,
+    // a mesma assinatura e o mesmo banco.
+    // pessoal: só do dono (notificações dos bancos, sincronização e atualizador pela pasta do Drive).
+    // github: o APK das Releases (amigos). Sem notificações nem sincronização; atualizador pelas Releases.
+    // play: o AAB da Play. Sem notificações, sincronização, atualizador, internet nem permissão de instalar.
     flavorDimensions += "distribuicao"
     productFlavors {
         create("pessoal") { dimension = "distribuicao" }
+        create("github") { dimension = "distribuicao" }
         create("play") { dimension = "distribuicao" }
+    }
+    sourceSets {
+        // src/atualizador: o atualizador (pessoal e github). src/semSincronizacao: o que a play e a github
+        // têm no lugar da sincronização e das notificações (nada).
+        getByName("pessoal") { kotlin.srcDir("src/atualizador/java") }
+        getByName("github") { kotlin.srcDirs("src/atualizador/java", "src/semSincronizacao/java") }
+        getByName("play") { kotlin.srcDir("src/semSincronizacao/java") }
+        getByName("testPessoal") { kotlin.srcDir("src/testAtualizador/java") }
+        getByName("testGithub") { kotlin.srcDir("src/testAtualizador/java") }
     }
 
     compileOptions {
@@ -181,36 +193,54 @@ androidComponents {
 }
 
 // v0.9 (item 10, ADR 0037): falha se o manifesto final da versão Play pedir acesso às notificações.
+// v0.13 (item 11, ADR 0041): também a do GitHub (sem notificações); e a play sem internet nem permissão de instalar.
 val verificarManifestoPlay by tasks.registering {
     group = "verification"
-    description = "Confere que a versão play não tem o serviço nem a permissão de leitura de notificações."
-    dependsOn("processPlayReleaseMainManifest", "processPlayDebugMainManifest")
+    description = "Confere os manifestos das versões play e github: sem notificações; a play também sem internet e sem instalar apps."
+    dependsOn("processPlayReleaseMainManifest", "processPlayDebugMainManifest", "processGithubReleaseMainManifest", "processGithubDebugMainManifest")
     val pasta = layout.buildDirectory.dir("intermediates")
     doLast {
-        val manifestos = pasta.get().asFile.walkTopDown()
-            .filter { it.name == "AndroidManifest.xml" && it.path.contains("merged_manifest") && it.path.contains("play", ignoreCase = true) }
-            .toList()
-        check(manifestos.isNotEmpty()) { "Manifesto mesclado da versão play não encontrado." }
-        for (m in manifestos) {
-            check(!m.readText().contains("BIND_NOTIFICATION_LISTENER_SERVICE")) { "A versão play pede BIND_NOTIFICATION_LISTENER_SERVICE: ${m.path}" }
+        fun manifestos(versao: String) = pasta.get().asFile.walkTopDown()
+            .filter { it.name == "AndroidManifest.xml" && it.path.contains("merged_manifest") && it.path.contains(versao, ignoreCase = true) }
+            .toList().also { check(it.isNotEmpty()) { "Manifesto mesclado da versão $versao não encontrado." } }
+        val play = manifestos("play")
+        val github = manifestos("github")
+        for (m in play + github) {
+            check(!m.readText().contains("BIND_NOTIFICATION_LISTENER_SERVICE")) { "A versão pede BIND_NOTIFICATION_LISTENER_SERVICE: ${m.path}" }
         }
-        println("Manifesto da versão play conferido (${manifestos.size} arquivo(s)): sem leitura de notificações.")
+        for (m in play) {
+            val t = m.readText()
+            check(!t.contains("REQUEST_INSTALL_PACKAGES")) { "A versão play pede REQUEST_INSTALL_PACKAGES: ${m.path}" }
+            check(!t.contains("android.permission.INTERNET")) { "A versão play pede INTERNET: ${m.path}" }
+            check(!t.contains("RespostaDaInstalacao")) { "A versão play tem o receptor do atualizador: ${m.path}" }
+        }
+        println("Manifestos conferidos (play ${play.size}, github ${github.size}): sem notificações; a play sem internet e sem instalar apps.")
     }
 }
 
-// v0.10.1 (ADR 0041): a versão play (a do GitHub e a da Play) não pode ter as telas nem o trabalho
-// da cópia para o PC, nem o leitor de notificações. Confere as classes compiladas do app.
+// v0.10.1 (ADR 0041): as versões play e github não podem ter as telas nem o trabalho da cópia para o PC,
+// nem o leitor de notificações. v0.13 (item 11): a play também não tem o atualizador, e a github não tem
+// o atualizador pela pasta do Drive (que é da pessoal). Confere as classes compiladas do app.
 val verificarClassesPlay by tasks.registering {
     group = "verification"
-    description = "Confere que a versão play não contém as classes da sincronização/cópia para o PC nem do leitor de notificações."
-    dependsOn("compilePlayDebugKotlin")
-    val pasta = layout.buildDirectory.dir("intermediates/built_in_kotlinc/playDebug/compilePlayDebugKotlin/classes")
+    description = "Confere as classes das versões play e github: sem sincronização nem notificações; a play sem atualizador."
+    dependsOn("compilePlayDebugKotlin", "compileGithubDebugKotlin")
+    val play = layout.buildDirectory.dir("intermediates/built_in_kotlinc/playDebug/compilePlayDebugKotlin/classes")
+    val github = layout.buildDirectory.dir("intermediates/built_in_kotlinc/githubDebug/compileGithubDebugKotlin/classes")
     doLast {
-        val classes = pasta.get().asFile.walkTopDown().filter { it.extension == "class" }.toList()
-        check(classes.isNotEmpty()) { "Classes compiladas da versão play não encontradas." }
-        val proibidas = listOf("CopiaParaPc", "Sincronizacao", "SincronizacaoPessoal", "PastaDaSincronizacaoAndroid", "LeitorDeNotificacoes", "RecursosDaVersaoKt", "NotificacoesBancosTela", "PreRegistro")
-        val achadas = classes.filter { c -> proibidas.any { c.name.contains(it) } }
-        check(achadas.isEmpty()) { "A versão play contém classes só da pessoal: ${achadas.map { it.name }}" }
-        println("Classes da versão play conferidas (${classes.size}): sem cópia para o PC nem leitor de notificações.")
+        val soDaPessoal = listOf("CopiaParaPc", "Sincronizacao", "SincronizacaoPessoal", "PastaDaSincronizacaoAndroid", "LeitorDeNotificacoes", "RecursosDaVersaoKt", "NotificacoesBancosTela", "PreRegistro")
+        fun conferir(nome: String, pasta: java.io.File, proibidas: List<String>) {
+            val classes = pasta.walkTopDown().filter { it.extension == "class" }.toList()
+            check(classes.isNotEmpty()) { "Classes compiladas da versão $nome não encontradas." }
+            // Um nome com "/" é um pacote (procurado no caminho); os outros, no nome da classe.
+            val achadas = classes.filter { c ->
+                val caminho = c.invariantSeparatorsPath
+                proibidas.any { p -> if ("/" in p) caminho.contains(p) else c.name.contains(p) }
+            }
+            check(achadas.isEmpty()) { "A versão $nome contém classes que não são dela: ${achadas.map { it.name }}" }
+            println("Classes da versão $nome conferidas (${classes.size}).")
+        }
+        conferir("play", play.get().asFile, soDaPessoal + listOf("com/hkawzz/nkote/atualizador/", "FonteDoGithub", "FonteDaPasta", "Instalador"))
+        conferir("github", github.get().asFile, soDaPessoal + listOf("FonteDaPasta"))
     }
 }

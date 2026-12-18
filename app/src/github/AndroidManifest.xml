@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- v0.13 (item 11, ADR 0041): SÓ na versão do GitHub. Internet só para procurar e baixar a versão nova
+     nas Releases, e a permissão de pedir ao Android para instalar a atualização (sempre com a confirmação
+     do sistema). A versão play não tem nenhum dos dois (verificarManifestoPlay). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <application>
+        <receiver
+            android:name="com.hkawzz.nkote.atualizador.RespostaDaInstalacao"
+            android:exported="false" />
+    </application>
+</manifest>

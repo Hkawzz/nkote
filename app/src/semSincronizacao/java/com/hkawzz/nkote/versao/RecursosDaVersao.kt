@@ -5,7 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 
 /**
- * v0.9 (item 10, ADR 0037): versão PLAY. Não lê notificações: sem o serviço, sem a permissão,
+ * v0.9 (item 10, ADR 0037): versões PLAY e GITHUB (v0.13: esta pasta é das duas; ADR 0041). Não lê notificações: sem o serviço, sem a permissão,
  * sem o sino e sem as telas disso. As tabelas existem no banco (vazias), para o backup ser igual.
  */
 object RecursosDaVersao {

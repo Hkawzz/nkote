@@ -36,12 +36,15 @@ class NovidadesTest {
             assertFalse(flavor, texto.contains("NKote para PC"))
             assertTrue(texto.contains("Rascunhos"))
             assertTrue(n.avisos.any { it.contains("faça um backup") })
+            // v0.13 (item 11): a da Play não tem atualizador; a do GitHub anuncia o dela.
+            assertEquals(flavor == "github", texto.contains("atualizar pelo app"))
+            assertFalse(texto.contains("NKote/atualizacoes"))
         }
     }
 
     @Test fun `a versao pessoal mostra tudo, com os subitens`() {
         val n = LeitorDeNovidades.ler(secao("0.13.0"), "pessoal")!!
-        val sinc = n.secoes.first { it.titulo == "Novo" }.itens.first { it.texto.startsWith("Só na versão pessoal") }
+        val sinc = n.secoes.first { it.titulo == "Novo" }.itens.first { it.texto.startsWith("Só na versão pessoal (sincronização com o PC)") }
         assertEquals(3, sinc.subitens.size)
         assertTrue(n.avisos.any { it.contains("NKote para PC") })
         assertFalse(tudo(n).contains("**"))

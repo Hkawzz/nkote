@@ -16,6 +16,8 @@ As notas de cada Release do GitHub são tiradas automaticamente da seção da ve
 - **Desfazer**: depois de lançar, editar, excluir ou pagar, a barra de baixo mostra "Desfazer" por 8 segundos.
 - **Conferência do backup**: cada backup automático leva uma ficha com os saldos. Uma vez por semana (ou em "Conferir agora"), o app abre o backup e confere se ele bate com a ficha. Se não bater, aparece um aviso vermelho no Início.
 - **Boas-vindas** no primeiro uso e esta folha de **Novidades**, que também fica em Mais → Sobre.
+- Só na versão do GitHub: **atualizar pelo app**. Em Mais → Sobre → Atualizações, "Procurar atualização" vê se há versão nova nas Releases do NKote e, com o seu OK, baixa e instala por cima, sem perder os dados. A internet só é usada para isso, quando você pede; "Procurar sozinho uma vez por dia" vem desligado.
+- Só na versão pessoal: **atualizar pelo app**, lendo a pasta NKote/atualizacoes do Drive (sem internet). Procura sozinho uma vez por dia; a versão nova aparece no Início.
 - Só na versão pessoal (sincronização com o PC):
   - Ligar a sincronização em qualquer ordem: se os dois aparelhos têm dados, uma tela pergunta o que fica, e uma cópia é guardada antes da escolha.
   - Aviso "O outro aparelho começou do zero" e o botão "Desligar a sincronização".
@@ -24,6 +26,7 @@ As notas de cada Release do GitHub são tiradas automaticamente da seção da ve
 ### Mudou
 - Animações num padrão só (de 150 a 300 ms), com o "voltar" preditivo do Android. Com "Remover animações" ligado nas configurações do Android, nada anima.
 - O menu Mais rola (ele ficou maior que a tela de alguns celulares).
+- Só na versão do GitHub: o APK das Releases passa a ser a "versão do GitHub" (a da Play fica só para a loja, sem atualizador). Instala por cima da que você tem, sem perder os dados.
 
 ## [0.12.0] - 2026-12-17
 
