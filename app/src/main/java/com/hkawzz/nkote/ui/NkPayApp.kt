@@ -1,7 +1,11 @@
 package com.hkawzz.nkote.ui
 
 import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.ui.unit.dp
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -9,6 +13,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import com.hkawzz.nkote.ui.LocalSimulando
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -68,7 +73,41 @@ fun NkPayApp() {
     val entradaAtual by navController.currentBackStackEntryAsState()
     val destinoAtual = entradaAtual?.destination
 
+    val simulando = LocalSimulando.current
+    // v0.13 (item 5): o resultado de encerrar a simulação aparece já no app de verdade.
+    val simulacoes = com.hkawzz.nkote.ui.LocalSimulacoes.current
+    val avisoDaSimulacao = simulacoes?.aviso?.collectAsState()?.value
+    if (!simulando && avisoDaSimulacao != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { simulacoes.avisoVisto() },
+            title = { Text("Simulação encerrada") },
+            text = { Text(avisoDaSimulacao) },
+            confirmButton = { androidx.compose.material3.TextButton({ simulacoes.avisoVisto() }) { Text("OK") } },
+        )
+    }
     Scaffold(
+        // v0.13 (item 5, ADR 0050): a faixa da simulação, em todas as telas.
+        topBar = {
+            if (simulando) {
+                androidx.compose.material3.Surface(color = androidx.compose.ui.graphics.Color(0xFFFACC15)) {
+                    androidx.compose.foundation.layout.Row(
+                        androidx.compose.ui.Modifier.fillMaxWidth().windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars)
+                            .padding(start = 16.dp, end = 4.dp),
+                        verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            "Simulação · nada aqui é real ainda",
+                            modifier = Modifier.weight(1f),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = androidx.compose.ui.graphics.Color(0xFF1A1300),
+                        )
+                        androidx.compose.material3.TextButton({ navController.navigate(Rotas.SIMULACAO) { launchSingleTop = true } }) {
+                            Text("Encerrar", color = androidx.compose.ui.graphics.Color(0xFF1A1300), fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        },
         bottomBar = {
             NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainerLow) {
                 Aba.entries.forEach { aba ->
@@ -376,6 +415,7 @@ fun NkPayApp() {
                     RegistroDetalheTela(id = entrada.arguments?.getString("id").orEmpty(), aoVoltar = { navController.popBackStack() })
                 }
                 composable(Rotas.SOBRE) { SobreTela(aoVoltar = { navController.popBackStack() }) }
+            composable(Rotas.SIMULACAO) { com.hkawzz.nkote.ui.simulacao.SimulacaoTela(aoVoltar = { navController.popBackStack() }) }
                 composable(Rotas.ORDEM_CONTAS) { com.hkawzz.nkote.ui.contas.OrdemDasContasTela(aoVoltar = { navController.popBackStack() }) }
                 // v0.9 (item 10, ADR 0037): telas que só existem na versão pessoal (na play, nada).
                 com.hkawzz.nkote.versao.RecursosDaVersao.registrarRotas(this, navController)

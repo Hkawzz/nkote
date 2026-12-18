@@ -124,12 +124,15 @@ fun InicioTela(
         Column(Modifier.padding(espaco).fillMaxSize().verticalScroll(rememberScrollState())) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) { NkTituloTela("Início") }
-                com.hkawzz.nkote.versao.RecursosDaVersao.Sino(aoAbrirPreRegistros)
+                // v0.13 (item 5): na simulação, o sino some (as notificações vão para o app de verdade).
+                if (!com.hkawzz.nkote.ui.LocalSimulando.current) com.hkawzz.nkote.versao.RecursosDaVersao.Sino(aoAbrirPreRegistros)
             }
-            // v0.13 (item 4): o selo da sincronização e o botão de atualizar (só na versão pessoal).
-            com.hkawzz.nkote.versao.RecursosDaVersao.SeloDaSincronizacao()
-            // v0.13 (item 2): "o outro aparelho começou do zero" (só na versão pessoal).
-            com.hkawzz.nkote.versao.RecursosDaVersao.AvisosDaSincronizacao()
+            if (!com.hkawzz.nkote.ui.LocalSimulando.current) {
+                // v0.13 (item 4): o selo da sincronização e o botão de atualizar (só na versão pessoal).
+                com.hkawzz.nkote.versao.RecursosDaVersao.SeloDaSincronizacao()
+                // v0.13 (item 2): "o outro aparelho começou do zero" (só na versão pessoal).
+                com.hkawzz.nkote.versao.RecursosDaVersao.AvisosDaSincronizacao()
+            }
 
             // --- 1. Disponível (destaque 1 de 1) ---
             NkCardDestaque {

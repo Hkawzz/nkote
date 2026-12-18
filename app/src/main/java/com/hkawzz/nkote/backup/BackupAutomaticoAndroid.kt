@@ -60,6 +60,11 @@ class PastaDoSeletor(
         return context.contentResolver.openOutputStream(doc) ?: error("não foi possível abrir o arquivo novo")
     }
 
+    /** v0.13: lê um arquivo da pasta (o "último backup" do modo simulação). */
+    fun ler(arquivo: ArquivoDeBackup): ByteArray =
+        context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(arvore, arquivo.id))?.use { it.readBytes() }
+            ?: error("não foi possível abrir ${arquivo.nome}")
+
     override fun apagar(arquivo: ArquivoDeBackup) {
         DocumentsContract.deleteDocument(context.contentResolver, DocumentsContract.buildDocumentUriUsingTree(arvore, arquivo.id))
     }
@@ -69,6 +74,8 @@ class PastaDoSeletor(
 class BackupAutomaticoWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = applicationContext as? NkPayAplicacao ?: return Result.success()
+        // v0.13 (item 5): com uma simulação aberta, o backup automático fica pausado.
+        if (app.simulacoes.ativa) return Result.success()
         val servico = app.container.backupAutomatico
         val uri = servico.atual().pastaUri
         servico.executar(uri?.let { PastaDoSeletor(applicationContext, it) })

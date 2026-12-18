@@ -362,6 +362,8 @@ object SincronizacaoPessoal {
 
     /** Sincroniza e confere se o outro aparelho publicou uma base nova. Usado por todos os caminhos. */
     suspend fun sincronizarAgora(context: Context, c: com.hkawzz.nkote.AppContainer): Sincronizador.Resultado? {
+        // v0.13 (item 5, ADR 0050): com uma simulação aberta, a sincronização fica pausada.
+        if ((context.applicationContext as? NkPayAplicacao)?.simulacoes?.ativa == true) return null
         val s = sincronizador(context, c) ?: return null
         val r = s.sincronizar()
         if (r.situacao != Sincronizador.Situacao.FALHA) runCatching { baseNova.value = s.baseNovaNaPasta() }

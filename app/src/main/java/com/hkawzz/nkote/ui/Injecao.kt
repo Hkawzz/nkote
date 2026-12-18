@@ -17,6 +17,13 @@ val LocalContainer = staticCompositionLocalOf<AppContainer> {
 }
 
 /**
+ * v0.13 (item 5, ADR 0050): o modo simulação. [LocalSimulacoes] é null nos testes que não o usam;
+ * [LocalSimulando] diz se a interface está no banco da simulação (some o sino, a sincronização e o backup).
+ */
+val LocalSimulacoes = staticCompositionLocalOf<com.hkawzz.nkote.simulacao.Simulacoes?> { null }
+val LocalSimulando = staticCompositionLocalOf { false }
+
+/**
  * Cria (ou reaproveita) um ViewModel que recebe o AppContainer.
  * `chave` separa instâncias, por exemplo uma por conta aberta.
  */

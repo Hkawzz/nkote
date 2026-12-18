@@ -127,6 +127,17 @@ class BackupViewModel(private val container: AppContainer) : ViewModel() {
  */
 @Composable
 fun BackupTela(aoVoltar: () -> Unit) {
+    // v0.13 (item 5, ADR 0050): na simulação, backup, restauração e sincronização ficam pausados.
+    if (com.hkawzz.nkote.ui.LocalSimulando.current) {
+        Subtela("Backup e restauração", aoVoltar) { m ->
+            Text(
+                "Na simulação, o backup, a restauração e a sincronização com o PC ficam pausados. Encerre a simulação (na faixa amarela) para usá-los.",
+                modifier = m.padding(Espaco.l),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
+        return
+    }
     val vm = nkViewModel { BackupViewModel(it) }
     val context = LocalContext.current
     val ultimo by vm.ultimo.collectAsState()
