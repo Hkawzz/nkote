@@ -62,6 +62,8 @@ private val itensMais = listOf(
     ItemMais(Rotas.CONTAS_FIXAS, "Contas fixas", Icons.Rounded.Refresh),
     ItemMais(Rotas.CATEGORIAS, "Categorias", Icons.Rounded.ShoppingCart),
     ItemMais(Rotas.BACKUP, "Backup e restauração", Icons.Rounded.Lock),
+    // v0.13 (item 8): os rascunhos (desenhar, escrever e fazer contas com os números do app).
+    ItemMais(Rotas.RASCUNHOS, "Rascunhos", com.hkawzz.nkote.ui.rascunhos.IconesDosRascunhos.caneta),
     // v0.13 (item 5): o modo simulação.
     ItemMais(Rotas.SIMULACAO, "Simular", Icons.Rounded.PlayArrow),
     ItemMais(Rotas.REGISTRO, "Registro de alterações", Icons.Rounded.Edit),
@@ -73,7 +75,8 @@ private val itensMais = listOf(
 
 @Composable
 fun MaisTela(aoAbrir: (String) -> Unit) {
-    Column(Modifier.fillMaxSize()) {
+    // v0.13: com Rascunhos e Simular, a lista passa da altura de um celular pequeno: rola.
+    Column(Modifier.fillMaxSize().verticalScroll(androidx.compose.foundation.rememberScrollState())) {
         NkTituloTela("Mais")
         NkCard {
             itensMais.forEachIndexed { indice, item ->

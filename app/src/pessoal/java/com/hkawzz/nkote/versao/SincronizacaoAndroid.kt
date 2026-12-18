@@ -487,7 +487,7 @@ fun SecaoSincronizacaoPessoal() {
     val backupELigar = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         if (uri == null) { mensagem = "Sem o backup, a sincronização não foi ligada."; return@rememberLauncherForActivityResult }
         rodar {
-            context.contentResolver.openOutputStream(uri)?.use { container.backup.exportar(it) } ?: error("Não foi possível gravar o backup.")
+            context.contentResolver.openOutputStream(uri)?.use { container.backup.exportar(it, incluirRascunhos = true) } ?: error("Não foi possível gravar o backup.")
             val l = ligador()
             when (val a = l.avaliar()) {
                 AoLigar.PastaVazia -> { l.publicar(); "Backup salvo e sincronização ligada. Este celular foi o primeiro: agora ligue no NKote do PC, com a mesma pasta NKote-Sync." }

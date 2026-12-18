@@ -53,7 +53,16 @@ class AppContainer(
     registroBackup: RegistroDeBackup = RegistroDeBackupEmMemoria(),
     /** v0.8: avisos de uma vez só (ex.: a mensagem da conversão V3). Não é dado financeiro. */
     val avisos: AvisosDoApp = AvisosEmMemoria(),
+    /** v0.13 (item 8, ADR 0053): a pasta dos rascunhos. null = uma pasta temporária (testes e simulação). */
+    private val pastaDosRascunhos: File? = null,
 ) {
+    /** Muda quando um rascunho volta fora da tela (o "Desfazer" de excluir), para a lista se redesenhar. */
+    val rascunhosMudaram = kotlinx.coroutines.flow.MutableStateFlow(0)
+    /** v0.13 (item 8, ADR 0053): os rascunhos, no mesmo formato do PC. Fora do banco; vão dentro do backup. */
+    val rascunhos: com.hkawzz.nkote.rascunhos.ArquivosDeRascunho by lazy {
+        com.hkawzz.nkote.rascunhos.ArquivosDeRascunho(pastaDosRascunhos ?: java.nio.file.Files.createTempDirectory("nkote-rascunhos").toFile())
+    }
+
     private val auditor = Auditor(banco.auditoriaDao(), relogio)
 
     val contas = ContaRepositorio(banco, auditor, relogio)
@@ -63,7 +72,11 @@ class AppContainer(
     /** v0.9 (item 10, ADR 0037): pré-registros das notificações dos bancos (usados só na versão pessoal). */
     val notificacoes = com.hkawzz.nkote.dados.NotificacoesServico(banco, auditor, relogio, movimentacoes)
     // v0.8 (V3): restaurar um backup da v0.7 dá caixinhas zeradas aos objetivos antigos.
-    val backup = BackupServico(banco, relogio, BuildConfig.VERSION_NAME, pastaCopias, registroBackup) { objetivos.converterObjetivosAntigos() }
+    val backup = BackupServico(
+        banco, relogio, BuildConfig.VERSION_NAME, pastaCopias, registroBackup,
+        aposRestaurar = { objetivos.converterObjetivosAntigos() },
+        rascunhosParaBackup = { rascunhos.paraBackup() },
+    )
 
     /**
      * Contas + categorias + movimentações, sempre atualizadas. Qualquer alteração no
@@ -187,6 +200,7 @@ class NkPayAplicacao : Application() {
             pastaCopias = File(filesDir, "copias-de-seguranca"),
             registroBackup = RegistroDeBackupNasPreferencias(this),
             avisos = AvisosNasPreferencias(this),
+            pastaDosRascunhos = File(filesDir, "rascunhos"),
         )
         simulacoes = com.hkawzz.nkote.simulacao.Simulacoes(this, container)
         // Uma simulação que ficou aberta volta antes da primeira tela (nunca se mostra o app real por engano).

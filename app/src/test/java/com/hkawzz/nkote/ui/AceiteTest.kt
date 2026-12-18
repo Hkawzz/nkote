@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
@@ -192,7 +193,8 @@ class AceiteTest {
         regra.onNodeWithContentDescription("Voltar").performClick()
         regra.onNodeWithContentDescription("Voltar").performClick()
 
-        regra.onNodeWithText("Registro de alterações").performClick()
+        // v0.13: a barra do "Desfazer" (8 s) pode estar por cima do item; o clique vai direto nele.
+        regra.onNodeWithText("Registro de alterações").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         esperarTexto("Conta “Pix” criada (saldo inicial R$ 1.200,00)")
         foto("08-registro")
 
@@ -205,7 +207,7 @@ class AceiteTest {
         // Tela de backup (v0.2).
         regra.onNodeWithContentDescription("Voltar").performClick()
         regra.onNodeWithContentDescription("Voltar").performClick()
-        regra.onNodeWithText("Backup e restauração").performClick()
+        regra.onNodeWithText("Backup e restauração").performScrollTo().performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.OnClick)
         esperarTexto("Fazer backup agora")
         regra.onNodeWithText("Nenhum backup feito ainda").assertExists()
         foto("10-backup")

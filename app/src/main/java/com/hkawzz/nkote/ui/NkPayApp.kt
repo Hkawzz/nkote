@@ -426,6 +426,12 @@ fun NkPayApp() {
                     RegistroDetalheTela(id = entrada.arguments?.getString("id").orEmpty(), aoVoltar = { navController.popBackStack() })
                 }
                 composable(Rotas.SOBRE) { SobreTela(aoVoltar = { navController.popBackStack() }) }
+            composable(Rotas.RASCUNHOS) {
+                com.hkawzz.nkote.ui.rascunhos.RascunhosTela(aoVoltar = { navController.popBackStack() }, aoAbrir = { navController.navigate(Rotas.rascunho(it)) })
+            }
+            composable(Rotas.RASCUNHO, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entrada ->
+                com.hkawzz.nkote.ui.rascunhos.RascunhoTela(entrada.arguments?.getString("id").orEmpty(), aoVoltar = { navController.popBackStack() })
+            }
             composable(Rotas.SIMULACAO) { com.hkawzz.nkote.ui.simulacao.SimulacaoTela(aoVoltar = { navController.popBackStack() }) }
                 composable(Rotas.ORDEM_CONTAS) { com.hkawzz.nkote.ui.contas.OrdemDasContasTela(aoVoltar = { navController.popBackStack() }) }
                 // v0.9 (item 10, ADR 0037): telas que só existem na versão pessoal (na play, nada).

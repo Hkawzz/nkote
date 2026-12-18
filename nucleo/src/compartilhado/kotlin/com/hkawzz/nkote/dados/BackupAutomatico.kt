@@ -98,7 +98,7 @@ class BackupAutomaticoServico(
         }
         return try {
             val nome = nomeDoArquivo()
-            pasta.criar(nome).use { backup.exportar(it) }
+            pasta.criar(nome).use { backup.exportar(it, incluirRascunhos = true) }
             // v0.13 (item 6, ADR 0051): a ficha com os números do app, para a conferência. Se não
             // gravar, o backup continua valendo (a conferência dele sai "parcial").
             runCatching {
