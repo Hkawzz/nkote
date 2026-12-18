@@ -4,6 +4,27 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [0.13.0] - 2026-12-18
+
+> **Antes de atualizar, faça um backup** (Mais → Backup → Fazer backup agora) e guarde o arquivo fora do celular.
+> O banco de dados **não muda** (continua na versão 12). Instala por cima do NKote (mesma assinatura).
+> Só na versão pessoal: quem usa o NKote para PC, atualize o celular e o PC (0.5.0) no mesmo dia.
+
+### Novo
+- **Rascunhos** (Mais → Rascunhos): uma folha para desenhar, escrever e fazer contas com os números do app. Um dedo desenha; dois dedos movem a folha e dão zoom (25% a 400%); funciona com caneta. Uma linha com conta ganha o botão "= resultado". Os rascunhos vão junto no backup.
+- **Simular** (Mais → Simular): teste lançamentos sem mexer nos números de verdade. No fim, veja o antes e depois e escolha salvar no app ou descartar.
+- **Desfazer**: depois de lançar, editar, excluir ou pagar, a barra de baixo mostra "Desfazer" por 8 segundos.
+- **Conferência do backup**: cada backup automático leva uma ficha com os saldos. Uma vez por semana (ou em "Conferir agora"), o app abre o backup e confere se ele bate com a ficha. Se não bater, aparece um aviso vermelho no Início.
+- **Boas-vindas** no primeiro uso e esta folha de **Novidades**, que também fica em Mais → Sobre.
+- Só na versão pessoal (sincronização com o PC):
+  - Ligar a sincronização em qualquer ordem: se os dois aparelhos têm dados, uma tela pergunta o que fica, e uma cópia é guardada antes da escolha.
+  - Aviso "O outro aparelho começou do zero" e o botão "Desligar a sincronização".
+  - Selo da sincronização e botão de atualizar no Início, e menos espera para os lançamentos chegarem.
+
+### Mudou
+- Animações num padrão só (de 150 a 300 ms), com o "voltar" preditivo do Android. Com "Remover animações" ligado nas configurações do Android, nada anima.
+- O menu Mais rola (ele ficou maior que a tela de alguns celulares).
+
 ## [0.12.0] - 2026-12-17
 
 > **Antes de atualizar, faça um backup** (Mais → Backup → Fazer backup agora) e guarde o arquivo fora do celular.

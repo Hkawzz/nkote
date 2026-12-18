@@ -21,8 +21,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import com.hkawzz.nkote.ui.theme.Movimento
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -59,8 +61,6 @@ import com.hkawzz.nkote.ui.movimentacoes.MovimentacaoFormTela
 import com.hkawzz.nkote.ui.movimentacoes.MovimentacoesTela
 import com.hkawzz.nkote.ui.telas.SobreTela
 
-private const val DURACAO = 220
-private const val DURACAO_ABA = 150
 
 /** As telas-raiz de cada aba (trocar entre elas não é "abrir" uma tela nova). */
 private val rotasDeAba = Aba.entries.map { it.rota }.toSet() + "mais/lista"
@@ -69,12 +69,17 @@ private fun ehAba(entrada: NavBackStackEntry) = entrada.destination.route in rot
 
 /** Estrutura do app: barra inferior com 5 abas e o grafo de navegação. */
 @Composable
-fun NkPayApp() {
+/** [abrirRota]: uma tela pedida de fora (ex.: "Já tenho um backup" no primeiro uso). */
+fun NkPayApp(abrirRota: String? = null, aoAbrirRota: () -> Unit = {}) {
     val navController = rememberNavController()
+    androidx.compose.runtime.LaunchedEffect(abrirRota) {
+        if (abrirRota != null) { runCatching { navController.navigate(abrirRota) }; aoAbrirRota() }
+    }
     val entradaAtual by navController.currentBackStackEntryAsState()
     val destinoAtual = entradaAtual?.destination
 
     val simulando = LocalSimulando.current
+    val reduzidas = com.hkawzz.nkote.ui.theme.LocalAnimacoesReduzidas.current
     // v0.13 (item 5): o resultado de encerrar a simulação aparece já no app de verdade.
     val simulacoes = com.hkawzz.nkote.ui.LocalSimulacoes.current
     val avisoDaSimulacao = simulacoes?.aviso?.collectAsState()?.value
@@ -168,23 +173,36 @@ fun NkPayApp() {
         NavHost(
             navController = navController,
             startDestination = Rotas.INICIO,
-            // Transições curtas (o padrão da biblioteca é um fade de 700 ms, que parece lento):
-            // trocar de aba = fade rápido; abrir tela = desliza da direita; voltar = desliza para a direita.
+            // v0.13 (item 9, ADR 0054): o padrão de movimento. Trocar de aba = fade de 150 ms; abrir tela =
+            // entra da direita desacelerando (220 ms); voltar = o caminho inverso, que o "voltar preditivo"
+            // do Android acompanha com o dedo. Com "Remover animações", nada anima.
             enterTransition = {
-                if (ehAba(initialState) && ehAba(targetState)) fadeIn(tween(DURACAO_ABA))
-                else slideInHorizontally(tween(DURACAO, easing = FastOutSlowInEasing)) { it / 5 } + fadeIn(tween(DURACAO))
+                when {
+                    reduzidas -> EnterTransition.None
+                    ehAba(initialState) && ehAba(targetState) -> fadeIn(tween(Movimento.CURTA, easing = Movimento.PADRAO))
+                    else -> slideInHorizontally(tween(Movimento.MEDIA, easing = Movimento.ENTRADA)) { it / 5 } + fadeIn(tween(Movimento.MEDIA, easing = Movimento.ENTRADA))
+                }
             },
             exitTransition = {
-                if (ehAba(initialState) && ehAba(targetState)) fadeOut(tween(DURACAO_ABA))
-                else fadeOut(tween(DURACAO / 2))
+                when {
+                    reduzidas -> ExitTransition.None
+                    ehAba(initialState) && ehAba(targetState) -> fadeOut(tween(Movimento.CURTA, easing = Movimento.PADRAO))
+                    else -> slideOutHorizontally(tween(Movimento.MEDIA, easing = Movimento.SAIDA)) { -it / 10 } + fadeOut(tween(Movimento.CURTA, easing = Movimento.PADRAO))
+                }
             },
             popEnterTransition = {
-                if (ehAba(initialState) && ehAba(targetState)) fadeIn(tween(DURACAO_ABA))
-                else fadeIn(tween(DURACAO))
+                when {
+                    reduzidas -> EnterTransition.None
+                    ehAba(initialState) && ehAba(targetState) -> fadeIn(tween(Movimento.CURTA, easing = Movimento.PADRAO))
+                    else -> slideInHorizontally(tween(Movimento.MEDIA, easing = Movimento.ENTRADA)) { -it / 10 } + fadeIn(tween(Movimento.MEDIA, easing = Movimento.ENTRADA))
+                }
             },
             popExitTransition = {
-                if (ehAba(initialState) && ehAba(targetState)) fadeOut(tween(DURACAO_ABA))
-                else slideOutHorizontally(tween(DURACAO, easing = FastOutSlowInEasing)) { it / 5 } + fadeOut(tween(DURACAO))
+                when {
+                    reduzidas -> ExitTransition.None
+                    ehAba(initialState) && ehAba(targetState) -> fadeOut(tween(Movimento.CURTA, easing = Movimento.PADRAO))
+                    else -> slideOutHorizontally(tween(Movimento.MEDIA, easing = Movimento.SAIDA)) { it / 5 } + fadeOut(tween(Movimento.CURTA, easing = Movimento.PADRAO))
+                }
             },
             modifier = Modifier.padding(espaco),
         ) {

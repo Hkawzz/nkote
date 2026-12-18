@@ -37,10 +37,10 @@ object Opacidade {
     const val borda = 0.22f
 }
 
-/** Durações de animação (ms). */
+/** Durações de animação (ms). v0.13: o padrão está em [Movimento] (ADR 0054). */
 object Duracao {
-    const val curta = 150
-    const val media = 220
+    const val curta = Movimento.CURTA
+    const val media = Movimento.MEDIA
 }
 
 /** Degradês. No máximo 2 elementos de destaque por tela (ADR 0019). */

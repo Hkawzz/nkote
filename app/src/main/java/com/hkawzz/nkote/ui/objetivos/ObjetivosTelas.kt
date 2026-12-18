@@ -219,7 +219,17 @@ fun ObjetivosTela(aoAbrir: (String) -> Unit, aoNovo: () -> Unit) {
                         TextButton(onClick = { mostrarEncerrados = !mostrarEncerrados }) { Text(if (mostrarEncerrados) "Ocultar" else "Mostrar (${vo.encerrados.size})") }
                     }
                 }
-                if (mostrarEncerrados) for (s in vo.encerrados) item(key = s.objetivo.id) { CardObjetivo(s, hoje) { aoAbrir(s.objetivo.id) } }
+                if (mostrarEncerrados) for (s in vo.encerrados) item(key = s.objetivo.id) {
+                    // v0.13 (ADR 0054): os encerrados entram e saem no padrão de movimento.
+                    val reduzidas = com.hkawzz.nkote.ui.theme.LocalAnimacoesReduzidas.current
+                    Box(
+                        Modifier.animateItem(
+                            fadeInSpec = com.hkawzz.nkote.ui.theme.Movimento.spec(com.hkawzz.nkote.ui.theme.Movimento.MEDIA, com.hkawzz.nkote.ui.theme.Movimento.ENTRADA, reduzidas),
+                            placementSpec = com.hkawzz.nkote.ui.theme.Movimento.spec(com.hkawzz.nkote.ui.theme.Movimento.MEDIA, reduzidas = reduzidas),
+                            fadeOutSpec = com.hkawzz.nkote.ui.theme.Movimento.spec(com.hkawzz.nkote.ui.theme.Movimento.CURTA, com.hkawzz.nkote.ui.theme.Movimento.SAIDA, reduzidas),
+                        ),
+                    ) { CardObjetivo(s, hoje) { aoAbrir(s.objetivo.id) } }
+                }
             }
             item { Spacer(Modifier.height(Espaco.fimDeListaComBotao)) }
         }

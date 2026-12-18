@@ -317,7 +317,7 @@ private fun GradeDeContas(
     CabecalhoInicio(titulo, complemento)
     val mostradas = if (aberta) contas else contas.take(visiveis)
     Column(
-        Modifier.fillMaxWidth().padding(horizontal = Espaco.m).animateContentSize(),
+        Modifier.fillMaxWidth().padding(horizontal = Espaco.m).animateContentSize(com.hkawzz.nkote.ui.theme.movimento(com.hkawzz.nkote.ui.theme.Movimento.MEDIA)),
         verticalArrangement = Arrangement.spacedBy(Espaco.xs),
     ) {
         // v0.9 (itens 2 e 3): grade adaptativa. Até [colunas] por linha; a linha que sobra

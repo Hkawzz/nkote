@@ -149,6 +149,37 @@ dependencies {
     testImplementation(libs.roborazzi.junit.rule)
 }
 
+// v0.13 (item 10, ADR 0055): a folha "Novidades da versão X" sai do CHANGELOG. O APK leva só a seção
+// da versão (ou a primeira, num build de desenvolvimento); o app tira o que é só de outra versão.
+abstract class GerarNovidades : DefaultTask() {
+    @get:InputFile abstract val changelog: RegularFileProperty
+    @get:Input abstract val versao: Property<String>
+    @get:OutputDirectory abstract val saida: DirectoryProperty
+
+    @TaskAction fun gerar() {
+        val linhas = changelog.get().asFile.readLines(Charsets.UTF_8)
+        val cabecalhos = linhas.withIndex().filter { it.value.startsWith("## [") }
+        val escolhido = cabecalhos.firstOrNull { it.value.startsWith("## [${versao.get()}]") } ?: cabecalhos.firstOrNull()
+        val texto = if (escolhido == null) "" else {
+            val fim = cabecalhos.firstOrNull { it.index > escolhido.index }?.index ?: linhas.size
+            linhas.subList(escolhido.index, fim).joinToString("\n").trim() + "\n"
+        }
+        val pasta = saida.get().asFile
+        pasta.mkdirs()
+        pasta.resolve("novidades.md").writeText(texto, Charsets.UTF_8)
+    }
+}
+
+val gerarNovidades = tasks.register<GerarNovidades>("gerarNovidades") {
+    changelog.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+    versao.set(nkpayVersion)
+    saida.set(layout.buildDirectory.dir("generated/novidades"))
+}
+
+androidComponents {
+    onVariants { variante -> variante.sources.assets?.addGeneratedSourceDirectory(gerarNovidades, GerarNovidades::saida) }
+}
+
 // v0.9 (item 10, ADR 0037): falha se o manifesto final da versão Play pedir acesso às notificações.
 val verificarManifestoPlay by tasks.registering {
     group = "verification"
