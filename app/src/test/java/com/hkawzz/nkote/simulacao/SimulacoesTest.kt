@@ -108,6 +108,7 @@ class SimulacoesTest {
 
         val texto = s.salvar(emptySet())
         assertTrue(texto, texto.contains("antes-da-simulacao-"))
+        assertEquals(texto, s.aviso.value)
         assertEquals(1, backup.arquivos.keys.count { it.startsWith("antes-da-simulacao-") })
         assertEquals(2, real.banco.sincronizacaoDao().movimentacoes().size)
         assertFalse(s.ativa)

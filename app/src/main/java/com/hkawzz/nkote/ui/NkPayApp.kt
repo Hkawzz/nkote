@@ -74,6 +74,17 @@ fun NkPayApp() {
     val destinoAtual = entradaAtual?.destination
 
     val simulando = LocalSimulando.current
+    // v0.13 (item 5): o resultado de encerrar a simulação aparece já no app de verdade.
+    val simulacoes = com.hkawzz.nkote.ui.LocalSimulacoes.current
+    val avisoDaSimulacao = simulacoes?.aviso?.collectAsState()?.value
+    if (!simulando && avisoDaSimulacao != null) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { simulacoes.avisoVisto() },
+            title = { Text("Simulação encerrada") },
+            text = { Text(avisoDaSimulacao) },
+            confirmButton = { androidx.compose.material3.TextButton({ simulacoes.avisoVisto() }) { Text("OK") } },
+        )
+    }
     Scaffold(
         // v0.13 (item 5, ADR 0050): a faixa da simulação, em todas as telas.
         topBar = {

@@ -17,7 +17,11 @@ import com.hkawzz.nkote.dados.numerosDe
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.ByteArrayOutputStream
@@ -116,12 +120,22 @@ class Simulacoes(
         val (a, f) = aplicador()
         val onde = guardarAntes()
         val gravados = a.aplicar(f, ficarComOApp)
+        val texto = "Salvo: $gravados mudança(s) da simulação entraram no app. Antes, o app guardou $onde."
+        _aviso.value = texto
         encerrar("aplicadas")
-        return "Salvo: $gravados mudança(s) da simulação entraram no app. Antes, o app guardou $onde."
+        return texto
     }
 
     /** "Descartar": nada vai para o app; a simulação fica em simulacoes/descartadas (as 3 últimas). */
-    fun descartar() = encerrar("descartadas")
+    suspend fun descartar() {
+        _aviso.value = "Simulação descartada. Nada foi para os seus dados; ela fica guardada em simulacoes/descartadas (as 3 últimas)."
+        encerrar("descartadas")
+    }
+
+    private val _aviso = MutableStateFlow<String?>(null)
+    /** O que aconteceu ao encerrar, para o app de verdade mostrar (a tela da simulação já fechou). */
+    val aviso: StateFlow<String?> = _aviso
+    fun avisoVisto() { _aviso.value = null }
 
     private suspend fun guardarAntes(): String {
         val nome = "antes-da-simulacao-${carimbo(real.relogio.agora())}${BackupServico.EXTENSAO}"
@@ -133,10 +147,14 @@ class Simulacoes(
     }
 
     /** Fecha o banco da simulação e o guarda em simulacoes/[destino]/<data>/ (ficam as 3 últimas). */
-    private fun encerrar(destino: String) {
+    private suspend fun encerrar(destino: String): Unit = withContext(NonCancellable + Dispatchers.IO) {
+        // A tela que pediu (dentro da simulação) some assim que _atual vira null: o resto não pode
+        // ser cancelado junto. As consultas vivas do container da simulação (stateIn) terminam antes
+        // de o banco fechar; senão uma delas reabre o arquivo já movido (visto na CI).
         val c = _atual.value
         _atual.value = null
-        escopo?.cancel(); escopo = null
+        escopo?.coroutineContext?.get(Job)?.cancelAndJoin(); escopo = null
+        delay(300) // a interface larga as telas da simulação
         c?.banco?.close()
         val guarda = File(app.filesDir, "simulacoes/$destino").apply { mkdirs() }
         val alvo = File(guarda, carimbo(real.relogio.agora())).apply { mkdirs() }
@@ -148,6 +166,7 @@ class Simulacoes(
         if (arquivoDaFicha.exists()) arquivoDaFicha.renameTo(File(alvo, arquivoDaFicha.name))
         ficha = null
         guarda.listFiles()?.filter { it.isDirectory }?.sortedByDescending { it.name }?.drop(MANTER)?.forEach { it.deleteRecursively() }
+        Unit
     }
 
     companion object {
