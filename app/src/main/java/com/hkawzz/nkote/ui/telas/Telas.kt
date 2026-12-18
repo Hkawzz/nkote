@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.List
 import androidx.compose.material.icons.rounded.AccountBox
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.DateRange
 import androidx.compose.material.icons.rounded.Edit
@@ -61,6 +62,8 @@ private val itensMais = listOf(
     ItemMais(Rotas.CONTAS_FIXAS, "Contas fixas", Icons.Rounded.Refresh),
     ItemMais(Rotas.CATEGORIAS, "Categorias", Icons.Rounded.ShoppingCart),
     ItemMais(Rotas.BACKUP, "Backup e restauração", Icons.Rounded.Lock),
+    // v0.13 (item 5): o modo simulação.
+    ItemMais(Rotas.SIMULACAO, "Simular", Icons.Rounded.PlayArrow),
     ItemMais(Rotas.REGISTRO, "Registro de alterações", Icons.Rounded.Edit),
     ItemMais(Rotas.SOBRE, "Sobre", Icons.Rounded.Info),
 ) + com.hkawzz.nkote.versao.RecursosDaVersao.itensMais.map { (rota, titulo) ->

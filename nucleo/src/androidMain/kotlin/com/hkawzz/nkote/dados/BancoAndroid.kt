@@ -24,3 +24,11 @@ fun NkPayBanco.Companion.criar(context: Context): NkPayBanco {
         .addMigrations(*MIGRACOES)
         .build()
 }
+
+/** v0.13 (item 5, ADR 0050): o banco do modo simulação, à parte do banco do app (mesmo esquema). */
+const val NOME_DO_BANCO_DA_SIMULACAO = "simulacao.db"
+
+fun NkPayBanco.Companion.criarSimulacao(context: Context): NkPayBanco =
+    Room.databaseBuilder(context.applicationContext, NkPayBanco::class.java, NOME_DO_BANCO_DA_SIMULACAO)
+        .addMigrations(*MIGRACOES)
+        .build()

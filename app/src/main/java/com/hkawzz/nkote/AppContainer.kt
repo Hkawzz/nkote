@@ -170,6 +170,9 @@ class AvisosNasPreferencias(context: Context) : AvisosDoApp {
 class NkPayAplicacao : Application() {
     lateinit var container: AppContainer
         private set
+    /** v0.13 (item 5, ADR 0050): o modo simulação (o [container] continua sendo o app de verdade). */
+    lateinit var simulacoes: com.hkawzz.nkote.simulacao.Simulacoes
+        private set
 
     private val escopo = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -183,6 +186,9 @@ class NkPayAplicacao : Application() {
             registroBackup = RegistroDeBackupNasPreferencias(this),
             avisos = AvisosNasPreferencias(this),
         )
+        simulacoes = com.hkawzz.nkote.simulacao.Simulacoes(this, container)
+        // Uma simulação que ficou aberta volta antes da primeira tela (nunca se mostra o app real por engano).
+        runCatching { simulacoes.abrirSeExistir() }
         // v0.10 (ADR 0040): só na versão pessoal, a cópia para o PC ao ir para segundo plano.
         com.hkawzz.nkote.versao.RecursosDaVersao.aoIniciarApp(this)
         // Primeira abertura: cria as categorias sugeridas (só age se faltarem).
