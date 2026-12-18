@@ -69,7 +69,7 @@ class BackupViewModel(private val container: AppContainer) : ViewModel() {
 
     fun exportar(context: Context, uri: Uri) = executar {
         val m = withContext(Dispatchers.IO) {
-            context.contentResolver.openOutputStream(uri)?.use { servico.exportar(it) }
+            context.contentResolver.openOutputStream(uri)?.use { servico.exportar(it, incluirRascunhos = true) }
                 ?: throw BackupServico.BackupInvalido("Não foi possível gravar no local escolhido.")
         }
         mensagem = "Backup salvo: ${m.contas} contas e ${m.movimentacoes} movimentações."
@@ -92,14 +92,18 @@ class BackupViewModel(private val container: AppContainer) : ViewModel() {
         val backup = paraRestaurar ?: return
         paraRestaurar = null
         executar {
+            var rascunhos = 0
             withContext(Dispatchers.IO) {
                 servico.restaurar(backup)
+                // v0.13 (ADR 0053): os rascunhos que vieram no backup voltam (os daqui com o mesmo id ficam nas cópias .bak).
+                rascunhos = container.rascunhos.restaurarDoBackup(backup.rascunhos)
                 // Um backup da v0.3 volta sem ícones: as categorias recebem a sugestão de novo (ADR 0018).
                 container.categorias.aplicarAparenciaSugerida()
                 container.categorias.garantirJurosRecebidos() // v0.5: um backup antigo não tem essa categoria
             }
             copias = servico.copiasAutomaticas()
-            mensagem = "Backup restaurado. O estado anterior foi guardado em “Cópias antes de restaurar”."
+            mensagem = "Backup restaurado. O estado anterior foi guardado em “Cópias antes de restaurar”." +
+                (if (rascunhos > 0) " Rascunhos que voltaram: $rascunhos." else "")
         }
     }
 

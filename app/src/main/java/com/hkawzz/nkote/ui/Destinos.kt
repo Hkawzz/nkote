@@ -58,6 +58,10 @@ object Rotas {
     fun pessoa(id: String) = "mais/pessoa/$id"
     const val REGISTRO = "mais/registro"
     const val SOBRE = "mais/sobre"
+    /** v0.13 (item 8, ADR 0053): Mais → Rascunhos (a lista) e um rascunho aberto. */
+    const val RASCUNHOS = "mais/rascunhos"
+    const val RASCUNHO = "mais/rascunho/{id}"
+    fun rascunho(id: String) = "mais/rascunho/$id"
     /** v0.13 (item 5): Mais → Simular (começar e encerrar a simulação). */
     const val SIMULACAO = "mais/simulacao"
     /** v0.9 (item 5): "Editar ordem" das contas. */

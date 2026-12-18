@@ -51,6 +51,9 @@ data class ManifestoBackup(
     val objetivos: Int = 0,
     // Versão 9 (v0.9).
     val partesCaixinha: Int = 0,
+    // v0.13 (item 8, ADR 0053): os rascunhos do celular, em "rascunhos/<id>.json" dentro do ZIP (fora do
+    // banco: os NKote antigos ignoram essas entradas, e o formato não muda).
+    val rascunhos: Int = 0,
 )
 
 @Serializable
@@ -86,7 +89,12 @@ data class DadosBackup(
 )
 
 /** Um backup lido e validado, pronto para ser restaurado. */
-class BackupLido internal constructor(val manifesto: ManifestoBackup, internal val dados: DadosBackup)
+class BackupLido internal constructor(
+    val manifesto: ManifestoBackup,
+    internal val dados: DadosBackup,
+    /** v0.13: os rascunhos que vieram no backup (nome do arquivo → conteúdo). Restaurados à parte. */
+    val rascunhos: Map<String, ByteArray> = emptyMap(),
+)
 
 /** Onde fica guardada a data do último backup exportado (para o aviso na Início). */
 interface RegistroDeBackup {
@@ -106,7 +114,9 @@ class BackupServico(
     /** Pasta interna do app onde ficam as cópias automáticas feitas antes de restaurar. */
     private val pastaCopias: File,
     val registro: RegistroDeBackup,
-    /** v0.8: roda depois de restaurar (ex.: a conversão V3 dos objetivos de um backup da v0.7). */
+    /** v0.13 (ADR 0053): os rascunhos do celular para o backup (nome do arquivo → conteúdo). */
+    private val rascunhosParaBackup: () -> Map<String, ByteArray> = { emptyMap() },
+    /** v0.8: roda depois de restaurar (ex.: a conversão V3 dos objetivos de um backup da v0.7). Fica por último (lambda no fim). */
     private val aposRestaurar: suspend () -> Unit = {},
 ) {
     private val dao = banco.backupDao()
@@ -118,7 +128,12 @@ class BackupServico(
     // ---------------------------------------------------------------- exportar
 
     /** Grava o backup completo em [saida]. Devolve o manifesto do que foi gravado. */
-    suspend fun exportar(saida: OutputStream, marcarComoUltimo: Boolean = true): ManifestoBackup {
+    /**
+     * v0.13: [incluirRascunhos] só no backup do dono (automático e "Fazer backup"). As cópias de
+     * segurança, a base da sincronização e a cópia para o PC nunca levam os rascunhos.
+     */
+    suspend fun exportar(saida: OutputStream, marcarComoUltimo: Boolean = true, incluirRascunhos: Boolean = false): ManifestoBackup {
+        val rascunhos = if (incluirRascunhos) runCatching { rascunhosParaBackup() }.getOrDefault(emptyMap()) else emptyMap()
         // Lê tudo dentro de uma transação: o backup é uma "foto" consistente.
         val dados = banco.withTransaction {
             DadosBackup(
@@ -146,6 +161,7 @@ class BackupServico(
             emprestimos = dados.emprestimos.size,
             objetivos = dados.objetivos.size,
             partesCaixinha = dados.partesCaixinha.size,
+            rascunhos = rascunhos.size,
         )
         ZipOutputStream(saida).use { zip ->
             zip.putNextEntry(ZipEntry(MANIFESTO))
@@ -154,6 +170,11 @@ class BackupServico(
             zip.putNextEntry(ZipEntry(DADOS))
             zip.write(bytesDados)
             zip.closeEntry()
+            for ((nome, bytes) in rascunhos) {
+                zip.putNextEntry(ZipEntry(RASCUNHOS + nome))
+                zip.write(bytes)
+                zip.closeEntry()
+            }
         }
         if (marcarComoUltimo) registro.marcar(manifesto.criadoEm)
         return manifesto
@@ -168,12 +189,17 @@ class BackupServico(
      */
     fun ler(entrada: InputStream): BackupLido {
         val arquivos = mutableMapOf<String, ByteArray>()
+        val rascunhos = mutableMapOf<String, ByteArray>()
         try {
             ZipInputStream(entrada).use { zip ->
                 while (true) {
                     val item = zip.nextEntry ?: break
                     if (item.name == MANIFESTO || item.name == DADOS) {
                         arquivos[item.name] = lerComLimite(zip)
+                    } else if (item.name.startsWith(RASCUNHOS) && item.name.endsWith(".json") && !item.isDirectory) {
+                        // Só o nome do arquivo (nada de pastas ou ".." vindos do ZIP).
+                        val nome = item.name.removePrefix(RASCUNHOS)
+                        if (nome.isNotEmpty() && "/" !in nome && "\\" !in nome && ".." !in nome) rascunhos[nome] = lerComLimite(zip)
                     }
                 }
             }
@@ -198,7 +224,7 @@ class BackupServico(
         val dados = runCatching { json.decodeFromString(DadosBackup.serializer(), bytesDados.toString(Charsets.UTF_8)) }
             .getOrElse { throw BackupInvalido("O backup está corrompido (dados ilegíveis).") }
         conferirReferencias(dados)
-        return BackupLido(manifesto, dados)
+        return BackupLido(manifesto, dados, rascunhos)
     }
 
     private fun conferirReferencias(d: DadosBackup) {
@@ -387,6 +413,7 @@ class BackupServico(
         const val EXTENSAO_ANTIGA = ".nkpay"
         private const val MANIFESTO = "manifest.json"
         private const val DADOS = "dados.json"
+        private const val RASCUNHOS = "rascunhos/"
         private const val LIMITE_BYTES = 200L * 1024 * 1024
         private const val MAX_COPIAS = 5
     }
