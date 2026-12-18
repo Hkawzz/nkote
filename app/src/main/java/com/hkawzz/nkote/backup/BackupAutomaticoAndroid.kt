@@ -61,7 +61,7 @@ class PastaDoSeletor(
     }
 
     /** v0.13: lê um arquivo da pasta (o "último backup" do modo simulação). */
-    fun ler(arquivo: ArquivoDeBackup): ByteArray =
+    override fun ler(arquivo: ArquivoDeBackup): ByteArray =
         context.contentResolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(arvore, arquivo.id))?.use { it.readBytes() }
             ?: error("não foi possível abrir ${arquivo.nome}")
 
@@ -79,6 +79,8 @@ class BackupAutomaticoWorker(context: Context, params: WorkerParameters) : Corou
         val servico = app.container.backupAutomatico
         val uri = servico.atual().pastaUri
         servico.executar(uri?.let { PastaDoSeletor(applicationContext, it) })
+        // v0.13 (item 6): uma vez por semana, confere o backup mais novo.
+        runCatching { ConferenciaNoCelular.conferirSePreciso(applicationContext, app.container) }
         return Result.success()
     }
 }

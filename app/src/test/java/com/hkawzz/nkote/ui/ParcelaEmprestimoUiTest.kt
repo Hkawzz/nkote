@@ -2,6 +2,8 @@ package com.hkawzz.nkote.ui
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -85,7 +87,7 @@ class ParcelaEmprestimoUiTest {
         regra.onNodeWithText("Confirmar recebimento").performScrollTo().performClick()
         regra.waitUntil(10_000) { s().jurosRecebidos == 1_000L && s().saldoNaConta == 90_000L }
         esperar("Desfazer")
-        regra.onNodeWithText("Desfazer").performScrollTo().performClick()
+        regra.onNode(hasText("Desfazer") and !hasAnyAncestor(hasTestTag(com.hkawzz.nkote.ui.TAG_BARRA_DESFAZER))).performScrollTo().performClick()
         regra.waitUntil(10_000) { s().jurosRecebidos == 0L && s().saldoNaConta == 100_000L }
 
         // Recebeu a menos: pergunta parcial ou desconto.

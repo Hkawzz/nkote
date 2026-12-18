@@ -102,7 +102,13 @@ class ObrigacaoFormViewModel(private val container: AppContainer, private val id
             vencimento = if (temVencimento) vencimento else null, mesReferencia = mes, categoriaId = categoriaId,
         )
         viewModelScope.launch {
+            val antes = id?.let { container.obrigacoes.buscar(it) }
             val r = if (id == null) container.obrigacoes.criarAvulsa(o) else container.obrigacoes.editar(o)
+            // v0.13 (item 7): o mesmo "Desfazer" do PC.
+            if (r is Resultado.Sucesso) {
+                if (id == null) container.desfazer.oferecer("Conta a pagar adicionada") { obrigacoes.excluir(r.valor as String) }
+                else if (antes != null) container.desfazer.oferecer("Alterações salvas") { obrigacoes.editar(antes) }
+            }
             when (r) {
                 is Resultado.Sucesso -> aoTerminar()
                 is Resultado.Falha -> erro = r.mensagem
@@ -357,7 +363,10 @@ class ContaFixaFormViewModel(private val container: AppContainer, private val id
         } else null
         viewModelScope.launch {
             val r = if (id == null) {
-                container.contasFixas.criar(f, atrasada)
+                container.contasFixas.criar(f, atrasada).also { c ->
+                    // v0.13 (item 7): como no PC, só a conta fixa sem vencida lançada pode ser desfeita.
+                    if (atrasada == null && c is Resultado.Sucesso) container.desfazer.oferecer("Conta fixa criada") { contasFixas.arquivar(c.valor) }
+                }
             } else {
                 when (val e = container.contasFixas.editar(f)) {
                     is Resultado.Falha -> e

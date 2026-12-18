@@ -67,11 +67,13 @@ class BackupAutomaticoTest {
         servico.escolherPasta("content://teste/pasta")
         repeat(9) { assertTrue(servico.executar(pasta)) }
         val nomes = dir.list()!!.sorted()
-        assertEquals(7, nomes.count { it.startsWith(BackupAutomaticoServico.PREFIXO) })
+        // v0.13 (item 6): cada um com a sua ficha (.json); só os .nkote contam nos 7.
+        assertEquals(7, nomes.count { it.startsWith(BackupAutomaticoServico.PREFIXO) && it.endsWith(BackupServico.EXTENSAO) })
+        assertEquals(7, nomes.count { it.startsWith(BackupAutomaticoServico.PREFIXO) && it.endsWith(".json") })
         assertTrue("nkote-backup-2026-11-30-0900.nkote" in nomes)
         assertTrue("nk-pay-backup-2026-11-01-0900.nkpay" in nomes)
         // O arquivo gravado é um backup válido.
-        val ultimo = nomes.filter { it.startsWith(BackupAutomaticoServico.PREFIXO) }.max()
+        val ultimo = nomes.filter { it.startsWith(BackupAutomaticoServico.PREFIXO) && it.endsWith(BackupServico.EXTENSAO) }.max()
         assertTrue(ultimo.endsWith(".nkote"))
         assertEquals(1, FileInputStream(File(dir, ultimo)).use { backup.ler(it) }.manifesto.contas)
         val c = servico.atual()

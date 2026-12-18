@@ -2,6 +2,8 @@ package com.hkawzz.nkote.ui
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -91,7 +93,7 @@ class CrediarioUiTest {
         esperar("Desfazer")
         foto("f5-parcela-paga")
 
-        regra.onNodeWithText("Desfazer").performClick()
+        regra.onNode(hasText("Desfazer") and !hasAnyAncestor(hasTestTag(com.hkawzz.nkote.ui.TAG_BARRA_DESFAZER))).performClick()
         regra.waitUntil(10_000) { container.visaoCredito.value?.devido(loja) == 30_000L }
     }
 }

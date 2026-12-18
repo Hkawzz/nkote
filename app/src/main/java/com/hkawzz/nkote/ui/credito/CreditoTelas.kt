@@ -1,5 +1,6 @@
 package com.hkawzz.nkote.ui.credito
 
+import com.hkawzz.nkote.ui.desfazerCriacaoDeConta
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -192,7 +193,13 @@ class ContaCreditoFormViewModel(private val container: AppContainer, private val
         Validacao.conta(conta)?.let { erro = it; return }
         salvando = true
         viewModelScope.launch {
+            val antes = id?.let { container.contas.buscar(it) }
             val r = if (id == null) container.contas.criar(conta) else container.contas.editar(conta)
+            // v0.13 (item 7): o mesmo "Desfazer" do PC.
+            if (r is Resultado.Sucesso) {
+                if (id == null) container.desfazer.oferecer("${conta.natureza.rotulo} cadastrado") { desfazerCriacaoDeConta(r.valor as String) }
+                else if (antes != null) container.desfazer.oferecer("Alterações salvas") { contas.editar(antes) }
+            }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> aoTerminar()

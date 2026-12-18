@@ -96,6 +96,33 @@ fun SecaoBackupAutomatico() {
                     rodando = false
                 }
             }, habilitado = !rodando && c.pastaUri != null)
+            // v0.13 (item 6, ADR 0051): a conferência do backup mais novo.
+            val conferencia by com.hkawzz.nkote.backup.ConferenciaNoCelular.ultima(context).collectAsState()
+            var conferindo by remember { mutableStateOf(false) }
+            conferencia?.let { r ->
+                Text(
+                    r.texto + " · " + Formatos.dataHora(r.conferidoEm),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = when {
+                        r.problema -> RosaDespesa
+                        r.situacao == com.hkawzz.nkote.dados.ResultadoDaConferencia.Situacao.CONFERIDO -> VerdeEntrada
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                r.detalhes.take(5).forEach { Text("• $it", style = MaterialTheme.typography.bodySmall, color = if (r.problema) RosaDespesa else MaterialTheme.colorScheme.onSurfaceVariant) }
+                if (r.detalhes.size > 5) Text("… e mais ${r.detalhes.size - 5}.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            Text(
+                "Uma vez por semana o app abre o backup mais novo numa cópia e confere os saldos com a ficha gravada junto dele.",
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            NkBotaoSecundario(if (conferindo) "Conferindo…" else "Conferir agora", {
+                conferindo = true
+                escopo.launch {
+                    com.hkawzz.nkote.backup.ConferenciaNoCelular.conferirAgora(context, container)
+                    conferindo = false
+                }
+            }, habilitado = !conferindo && c.pastaUri != null)
             Text(
                 "Em celulares Samsung, a economia de bateria pode atrasar o backup. Libere o NKote: Configurações → Aplicativos → NKote → Bateria → Sem restrições.",
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,

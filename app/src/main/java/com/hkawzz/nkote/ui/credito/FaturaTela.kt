@@ -98,6 +98,7 @@ class FaturaViewModel(private val container: AppContainer, val contaId: String, 
                 }
                 ModoPagamentoFatura.COMPRAS -> container.pagamentosCredito.pagarCompras(contaId, mes, escolhidas.toList(), origem, data)
             }
+            container.desfazer.seDeuCerto(r, "Pagamento da fatura registrado") { id -> { pagamentosCredito.desfazer(id) } }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> { erro = null; escolhidas.clear(); classificacao = null; mensagem = "Pagamento registrado." }

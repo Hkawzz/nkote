@@ -228,6 +228,7 @@ class EmprestimoFormViewModel(private val container: AppContainer, tipoInicial: 
         salvando = true
         viewModelScope.launch {
             val r = container.emprestimos.registrar(novo())
+            container.desfazer.seDeuCerto(r, "Empréstimo registrado") { id -> { emprestimos.excluir(id) } }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> aoTerminar()

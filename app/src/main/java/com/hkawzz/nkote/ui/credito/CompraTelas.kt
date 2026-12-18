@@ -148,6 +148,7 @@ class CompraFormViewModel(private val container: AppContainer, private val conta
                     },
                 ),
             )
+            container.desfazer.seDeuCerto(r, "Compra registrada") { id -> { compras.excluir(id) } }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> aoTerminar()

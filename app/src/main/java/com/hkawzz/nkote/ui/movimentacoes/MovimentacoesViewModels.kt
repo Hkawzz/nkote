@@ -185,7 +185,13 @@ class MovimentacaoFormViewModel(
                 hora = hora,
             )
             salvando = true
+            val antes = id?.let { container.movimentacoes.buscar(it) }
             val r = if (id == null) container.movimentacoes.criar(m) else container.movimentacoes.editar(m)
+            // v0.13 (item 7): o mesmo "Desfazer" do PC.
+            if (r is Resultado.Sucesso) {
+                if (id == null) container.desfazer.oferecer("${tipo.rotulo} lançada") { movimentacoes.excluir(r.valor as String) }
+                else if (antes != null) container.desfazer.oferecer("Alterações salvas") { movimentacoes.editar(antes) }
+            }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> aoTerminar()
@@ -199,7 +205,10 @@ class MovimentacaoFormViewModel(
         viewModelScope.launch {
             // v0.8 (D1): uma recusa nunca fica sem resposta.
             when (val r = container.movimentacoes.excluir(alvo)) {
-                is Resultado.Sucesso -> aoTerminar()
+                is Resultado.Sucesso -> {
+                    container.desfazer.oferecer("Movimentação excluída") { movimentacoes.desfazerExclusao(alvo) }
+                    aoTerminar()
+                }
                 is Resultado.Falha -> erroGeral = r.mensagem
             }
         }

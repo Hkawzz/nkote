@@ -114,6 +114,8 @@ class AppContainer(
 
     // --- Empréstimos (v0.5) ---
     val emprestimos = com.hkawzz.nkote.dados.EmprestimoServico(banco, auditor, relogio)
+    /** v0.13 (item 7, ADR 0052): a última ação que pode ser desfeita (a barra "Desfazer"). */
+    val desfazer = com.hkawzz.nkote.ui.Desfazedor()
 
     /** Contas, movimentações, empréstimos, parcelas, pagamentos e ajustes, sempre atualizados. */
     val visaoEmprestimos: StateFlow<com.hkawzz.nkote.dominio.VisaoEmprestimos?> =

@@ -2,6 +2,8 @@ package com.hkawzz.nkote.ui
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -80,7 +82,7 @@ class FaturaUiTest {
         esperar("Desfazer")
         foto("f6-fatura-paga")
 
-        regra.onNodeWithText("Desfazer").performScrollTo().performClick()
+        regra.onNode(hasText("Desfazer") and !hasAnyAncestor(hasTestTag(com.hkawzz.nkote.ui.TAG_BARRA_DESFAZER))).performScrollTo().performClick()
         regra.waitUntil(10_000) { fatura().restante == 48_000L }
 
         regra.onNodeWithText("Escolher compras").performScrollTo().performClick()
