@@ -174,6 +174,18 @@ fun CategoriaFormTela(id: String?, aoVoltar: () -> Unit) {
                             is Resultado.Sucesso -> container.categorias.mudarAparencia(id, icone, cor)
                         }
                     }
+                    // v0.13 (item 7): o mesmo "Desfazer" do PC.
+                    if (r is Resultado.Sucesso) {
+                        val i = inicial
+                        when {
+                            id == null -> container.desfazer.oferecer("Categoria criada") { categorias.arquivar(r.valor as String) }
+                            i != null -> container.desfazer.oferecer("Categoria salva") {
+                                val voltaNome = if (sistema || i.nome == nome) Resultado.Sucesso(Unit) else categorias.renomear(i.id, i.nome)
+                                if (voltaNome is Resultado.Falha) voltaNome
+                                else categorias.mudarAparencia(i.id, i.icone ?: AparenciaSugerida.NEUTRA.icone, i.cor ?: AparenciaSugerida.NEUTRA.cor)
+                            }
+                        }
+                    }
                     when (r) {
                         is Resultado.Sucesso -> withContext(Dispatchers.Main) { aoVoltar() }
                         is Resultado.Falha -> erro = r.mensagem

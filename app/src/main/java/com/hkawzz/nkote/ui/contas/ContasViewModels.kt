@@ -1,5 +1,6 @@
 package com.hkawzz.nkote.ui.contas
 
+import com.hkawzz.nkote.ui.desfazerCriacaoDeConta
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -85,6 +86,11 @@ class ContaFormViewModel(private val container: AppContainer, private val contaI
         salvando = true
         viewModelScope.launch {
             val r = if (contaId == null) container.contas.criar(conta) else container.contas.editar(conta)
+            // v0.13 (item 7): o mesmo "Desfazer" do PC.
+            if (r is Resultado.Sucesso) {
+                if (contaId == null) container.desfazer.oferecer("Conta criada") { desfazerCriacaoDeConta(r.valor as String) }
+                else original?.let { o -> container.desfazer.oferecer("Alterações salvas") { contas.editar(o) } }
+            }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> aoTerminar()

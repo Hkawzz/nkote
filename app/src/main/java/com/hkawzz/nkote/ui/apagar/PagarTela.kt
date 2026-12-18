@@ -82,7 +82,10 @@ class PagarViewModel(private val container: AppContainer, val obrigacaoId: Strin
         salvando = true
         viewModelScope.launch {
             when (val r = container.pagamentos.pagar(obrigacaoId, conta, data, valor, classificacao)) {
-                is Resultado.Sucesso -> aoTerminar()
+                is Resultado.Sucesso -> {
+                    container.desfazer.oferecer("Pagamento registrado") { pagamentos.excluir(r.valor) }
+                    aoTerminar()
+                }
                 is Resultado.Falha -> erro = r.mensagem
             }
             salvando = false

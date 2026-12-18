@@ -178,6 +178,29 @@ fun InicioTela(
                 }
             }
 
+            // --- v0.13 (item 6): a conferência semanal do backup; se não bateu, aviso em vermelho ---
+            if (!com.hkawzz.nkote.ui.LocalSimulando.current) {
+                val contexto = androidx.compose.ui.platform.LocalContext.current
+                androidx.compose.runtime.LaunchedEffect(Unit) {
+                    (contexto.applicationContext as? com.hkawzz.nkote.NkPayAplicacao)?.let { app ->
+                        runCatching { com.hkawzz.nkote.backup.ConferenciaNoCelular.conferirSePreciso(contexto, app.container) }
+                    }
+                }
+                val conferencia by com.hkawzz.nkote.backup.ConferenciaNoCelular.ultima(contexto).collectAsState()
+                conferencia?.takeIf { it.problema }?.let { r ->
+                    NkCard(estilo = EstiloCard.ELEVADO, aoClicar = aoFazerBackup) {
+                        NkListItem(
+                            titulo = r.texto,
+                            subtitulo = (r.detalhes.firstOrNull()?.let { "$it. " } ?: "") + "Faça um backup novo em Mais → Backup.",
+                            corTitulo = RosaDespesa,
+                            linhas = 3,
+                            inicio = { NkIconeRedondo(Icons.Rounded.Lock, RosaDespesa) },
+                            fim = { TextButton(onClick = aoFazerBackup) { Text("Abrir") } },
+                        )
+                    }
+                }
+            }
+
             // --- v0.8 (V1, regra 6G.5): blocos que só aparecem com conteúdo, nesta ordem ---
             BlocosDaInicio(v, aPagar, credito, emprestimos, hoje, aoAbrirVencimento, aoAbrirCartao, aoAbrirObjetivo, aoVerObjetivos)
 

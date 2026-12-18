@@ -63,6 +63,8 @@ fun OrdemDasContasTela(aoVoltar: () -> Unit) {
     val proprias = remember { mutableStateListOf<Conta>().apply { addAll(ativas.filter { it.natureza == Natureza.PROPRIO }) } }
     val beneficios = remember { mutableStateListOf<Conta>().apply { addAll(ativas.filter { it.natureza == Natureza.BENEFICIO }) } }
     var salvando by remember { mutableStateOf(false) }
+    // v0.13 (item 7): a ordem de quando a tela abriu, para o "Desfazer".
+    val antes = remember { proprias.map { it.id } + beneficios.map { it.id } }
 
     Subtela(titulo = "Editar ordem", aoVoltar = aoVoltar) { modifier ->
         Column(modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -84,7 +86,8 @@ fun OrdemDasContasTela(aoVoltar: () -> Unit) {
                 {
                     salvando = true
                     escopo.launch {
-                        container.contas.reordenar(proprias.map { it.id } + beneficios.map { it.id })
+                        val r = container.contas.reordenar(proprias.map { it.id } + beneficios.map { it.id })
+                        container.desfazer.seDeuCerto(r, "Ordem das contas mudada") { { contas.reordenar(antes) } }
                         aoVoltar()
                     }
                 },

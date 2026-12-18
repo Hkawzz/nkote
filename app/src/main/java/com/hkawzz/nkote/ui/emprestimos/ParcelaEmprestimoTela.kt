@@ -92,6 +92,7 @@ class ParcelaEmprestimoViewModel(private val container: AppContainer, val obriga
         viewModelScope.launch {
             val r = if (tipo == TipoEmprestimo.RECEBIDO) container.pagamentosCredito.pagarParcela(obrigacaoId, conta, data, valor, classificacao)
             else container.pagamentosCredito.receberParcela(obrigacaoId, conta, data, valor, classificacao)
+            container.desfazer.seDeuCerto(r, if (tipo == TipoEmprestimo.RECEBIDO) "Pagamento registrado" else "Recebimento registrado") { id -> { pagamentosCredito.desfazer(id) } }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> { erro = null; classificacao = null; mensagem = if (tipo == TipoEmprestimo.RECEBIDO) "Pagamento registrado." else "Recebimento registrado." }

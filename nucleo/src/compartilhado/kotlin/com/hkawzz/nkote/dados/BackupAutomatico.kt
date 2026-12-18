@@ -39,6 +39,9 @@ interface PastaDeBackup {
     fun listar(): List<ArquivoDeBackup>
     fun criar(nome: String): OutputStream
     fun apagar(arquivo: ArquivoDeBackup)
+
+    /** v0.13 (item 6): lê um arquivo da pasta (a conferência do backup). */
+    fun ler(arquivo: ArquivoDeBackup): ByteArray = throw UnsupportedOperationException("Esta pasta não sabe ler arquivos.")
 }
 
 class BackupAutomaticoServico(
@@ -94,8 +97,21 @@ class BackupAutomaticoServico(
             return false
         }
         return try {
-            pasta.criar(nomeDoArquivo()).use { backup.exportar(it) }
-            pasta.listar().filter { it.nome.startsWith(PREFIXO) }.sortedByDescending { it.nome }.drop(MANTER).forEach { pasta.apagar(it) }
+            val nome = nomeDoArquivo()
+            pasta.criar(nome).use { backup.exportar(it) }
+            // v0.13 (item 6, ADR 0051): a ficha com os números do app, para a conferência. Se não
+            // gravar, o backup continua valendo (a conferência dele sai "parcial").
+            runCatching {
+                val ficha = fichaDoBanco(banco, relogio, nome)
+                pasta.criar(FichaDoBackup.nomeDaFicha(nome)).use { it.write(FichaDoBackup.json.encodeToString(FichaDoBackup.serializer(), ficha).encodeToByteArray()) }
+            }
+            // Só os .nkote contam nos 7; a ficha de um backup apagado vai junto.
+            val todos = pasta.listar()
+            val fichas = todos.filter { it.nome.startsWith(PREFIXO) && it.nome.endsWith(".json") }.associateBy { it.nome }
+            todos.filter { it.nome.startsWith(PREFIXO) && it.nome.endsWith(BackupServico.EXTENSAO) }.sortedByDescending { it.nome }.drop(MANTER).forEach {
+                pasta.apagar(it)
+                fichas[FichaDoBackup.nomeDaFicha(it.nome)]?.let { f -> runCatching { pasta.apagar(f) } }
+            }
             registrar(true, null)
             true
         } catch (e: Exception) {

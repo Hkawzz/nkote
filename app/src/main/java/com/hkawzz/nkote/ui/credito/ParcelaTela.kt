@@ -132,7 +132,10 @@ class PagarParcelaViewModel(private val container: AppContainer, val obrigacaoId
         salvando = true
         viewModelScope.launch {
             when (val r = container.pagamentosCredito.pagarParcela(obrigacaoId, conta, data, valor, classificacao)) {
-                is Resultado.Sucesso -> { erro = null; classificacao = null }
+                is Resultado.Sucesso -> {
+                    erro = null; classificacao = null
+                    container.desfazer.oferecer("Parcela paga") { pagamentosCredito.desfazer(r.valor) }
+                }
                 is Resultado.Falha -> erro = r.mensagem
             }
             salvando = false

@@ -256,7 +256,13 @@ class ObjetivoFormViewModel(private val container: AppContainer, private val id:
         val o = Objetivo(id ?: "", nome.trim(), icone, cor, meta, if (temPrazo) prazo else null)
         salvando = true
         viewModelScope.launch {
+            val antes = id?.let { container.visao.value?.objetivos?.objetivo(it) }
             val r = if (id == null) container.objetivos.criar(o) else container.objetivos.editar(o)
+            // v0.13 (item 7): o mesmo "Desfazer" do PC.
+            if (r is Resultado.Sucesso) {
+                if (id == null) container.desfazer.oferecer("Caixinha criada") { objetivos.excluir(r.valor as String) }
+                else if (antes != null) container.desfazer.oferecer("Caixinha salva") { objetivos.editar(antes) }
+            }
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> aoTerminar()
@@ -563,6 +569,12 @@ fun OperacaoObjetivoTela(id: String, tipo: OperacaoCaixinha, aoVoltar: () -> Uni
                             val para = destino
                             if (de == null || para == null) Resultado.Falha("Escolha as duas partes.") else container.objetivos.moverEntrePartes(id, de, para, valor, d)
                         }
+                    }
+                    // v0.13 (item 7): guardar e retirar podem ser desfeitos (como no PC).
+                    when (tipo) {
+                        OperacaoCaixinha.GUARDAR -> container.desfazer.seDeuCerto(r, "Guardado na caixinha") { m -> { objetivos.desfazer(m as String) } }
+                        OperacaoCaixinha.RETIRAR -> container.desfazer.seDeuCerto(r, "Retirado da caixinha") { m -> { objetivos.desfazer(m as String) } }
+                        else -> Unit
                     }
                     salvando = false
                     when (r) {

@@ -17,6 +17,7 @@ import com.hkawzz.nkote.ui.LocalSimulando
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -85,7 +86,17 @@ fun NkPayApp() {
             confirmButton = { androidx.compose.material3.TextButton({ simulacoes.avisoVisto() }) { Text("OK") } },
         )
     }
+    // v0.13 (item 7): a barra "Desfazer", no Scaffold de fora (sobrevive à volta do formulário).
+    val hostDoDesfazer = androidx.compose.runtime.remember { androidx.compose.material3.SnackbarHostState() }
+    BarraDeDesfazer(LocalContainer.current, hostDoDesfazer)
     Scaffold(
+        // Acima da área do botão flutuante das telas (o "+" não fica coberto pela barra).
+        snackbarHost = {
+            androidx.compose.material3.SnackbarHost(
+                hostDoDesfazer,
+                Modifier.padding(bottom = 72.dp).testTag(TAG_BARRA_DESFAZER),
+            )
+        },
         // v0.13 (item 5, ADR 0050): a faixa da simulação, em todas as telas.
         topBar = {
             if (simulando) {
