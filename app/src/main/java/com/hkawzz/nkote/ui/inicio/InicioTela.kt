@@ -132,6 +132,8 @@ fun InicioTela(
                 com.hkawzz.nkote.versao.RecursosDaVersao.SeloDaSincronizacao()
                 // v0.13 (item 2): "o outro aparelho começou do zero" (só na versão pessoal).
                 com.hkawzz.nkote.versao.RecursosDaVersao.AvisosDaSincronizacao()
+                // v0.13 (item 11): "NKote X disponível", se a procura automática achou (pessoal e GitHub).
+                com.hkawzz.nkote.versao.AtualizacaoDaVersao.Aviso()
             }
 
             // --- 1. Disponível (destaque 1 de 1) ---

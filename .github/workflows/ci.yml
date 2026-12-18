@@ -48,11 +48,14 @@ jobs:
 
       # Só confere que o APK de debug compila. Ele NÃO é enviado como artefato: o repositório
       # é público, e builds de debug nunca são distribuídos (os de teste são feitos localmente).
-      - name: Compilar APKs de debug (pessoal e play)
-        run: ./gradlew assemblePessoalDebug assemblePlayDebug --console=plain
+      - name: Testes do atualizador na versão do GitHub
+        run: ./gradlew :app:testGithubDebugUnitTest --tests "com.hkawzz.nkote.atualizador.*" --console=plain
+
+      - name: Compilar APKs de debug (pessoal, github e play)
+        run: ./gradlew assemblePessoalDebug assembleGithubDebug assemblePlayDebug --console=plain
 
       # v0.9 (ADR 0037): a versão da Play nunca pode ler notificações.
-      - name: Conferir o manifesto da versão play
+      - name: Conferir os manifestos e as classes das versões play e github
         run: ./gradlew verificarManifestoPlay verificarClassesPlay --console=plain
 
       - name: Guardar relatório dos testes se algo falhar

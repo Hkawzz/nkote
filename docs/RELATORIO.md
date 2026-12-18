@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v0.13.0 | 18/12/2026 | Tudo para a v1.0: PC independente, sincronização em qualquer ordem, simulação, Desfazer, conferência do backup, Rascunhos no celular, padrão de movimento, boas-vindas e Novidades, versão do GitHub com atualizador (PC 0.5.0) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.13.0) |
 | v0.12.0 | 17/12/2026 | Banco 12: hora nas movimentações; "Falta pagar" nos cartões; pagar uma conta pela notificação e histórico do sino (pessoal); versão pessoal assinada com a chave oficial (PC 0.4.0) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.12.0) |
 | v0.11.3 | 14/12/2026 | O celular pede ao Drive a lista nova antes de ler e avisa quando faltam arquivos do PC (inclui a 0.11.2; PC 0.2.4) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.3) |
 | v0.11.2 | 10/12/2026 | Não publicada (entrou na v0.11.3): o celular sincroniza logo depois de cada lançamento e espera o Drive quando ele avisa que está carregando | — |
@@ -28,6 +29,48 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 ---
 
+## v0.13.0 - Tudo para a v1.0
+
+**De onde veio:** o briefing autônomo de 17/12/2026: 11 itens numa versão só (celular v0.13.0 e PC 0.5.0), em 8 PRs, cada um com o CI verde. A próxima, v1.0.0, só terá correções. O banco **não muda** (continua 12).
+
+**O que entrou, item por item:**
+1. **PC independente** (PC, ADR 0010 do PC): o PC funciona sem celular. Começa do zero, com um assistente, ou liga a um celular. Cadastra tudo pelos serviços do `:nucleo`, tem backup diário e fica na bandeja.
+2. **Ligar a sincronização em qualquer ordem** (PRs #97 e #98, ADR 0047): se os dois têm dados, a tela "Os dois têm dados diferentes" oferece 3 escolhas e guarda uma cópia antes. No celular, o backup é manual antes de ligar. Há o aviso "O outro aparelho começou do zero" e "Desligar a sincronização".
+3. **Demora da sincronização** (PR #97, ADR 0048): cada aparelho publica a sua presença e o último lote. O PC vigia a pasta e sincroniza assim que ela muda.
+4. **Selo e botão de atualizar na Início** (PR #98, ADR 0049), só na versão pessoal.
+5. **Simular** (PR #99, ADR 0050): uma cópia separada do banco. No fim, mostra o antes e depois e deixa salvar no app ou descartar. A simulação sobrevive a fechar o app.
+6. **Conferência do backup** (PR #100 e PC, ADR 0051): cada backup automático leva uma ficha com os saldos. Uma vez por semana, o app abre o backup e confere; se não bater, aparece um aviso vermelho na Início.
+7. **Desfazer** (PR #100, ADR 0052): a barra de baixo mostra "Desfazer" por 8 segundos depois de lançar, editar, excluir ou pagar.
+8. **Rascunhos no celular** (PR #101, ADR 0053):
+   - o formato, a calculadora e os números do app foram para o `:nucleo`, e o PC passou a usá-los de lá;
+   - um dedo desenha; dois dedos movem e dão zoom de 25% a 400%; funciona com caneta;
+   - os rascunhos têm salvamento automático e vão no backup, no mesmo formato do PC.
+9. **Padrão de movimento** (PR #102, ADR 0054):
+   - durações de 150, 220 e 300 ms com as curvas do Material 3;
+   - voltar preditivo ligado;
+   - "Remover animações" do Android desliga tudo;
+   - o antes e depois quadro a quadro está em `docs/decisoes/0054-movimento-antes-depois.png`.
+10. **Boas-vindas e Novidades** (PR #102 e PC, ADR 0055 e ADR 0011 do PC):
+    - 4 telas de boas-vindas só num app sem contas;
+    - "Novidades da versão X" uma vez por versão e em Mais → Sobre, tiradas do CHANGELOG, com cada versão vendo só o que é dela;
+    - no PC, em Configurações → Sobre o NKote.
+11. **Versão do GitHub e o atualizador** (PR #103, ADR 0041 atualizada):
+    - terceiro flavor, `github`: é o APK das Releases e atualiza pelas Releases do `Hkawzz/nkote`;
+    - a `play` fica só para o AAB, sem atualizador, internet nem permissão de instalar;
+    - o pessoal atualiza pela pasta `NKote/atualizacoes` do Drive, com o `versao.json`;
+    - antes de instalar, o app confere SHA-256, pacote, versão e assinatura;
+    - a instalação sempre pede a confirmação do Android.
+
+**O que deu errado e como foi resolvido:**
+- No CI do PR #102, `SimulacoesTest › a simulacao sobrevive a fechar o app` falhou uma vez ao abrir o arquivo do banco (`SQLiteCantOpenDatabaseException`). O teste não foi mexido e passou ao rodar de novo. O "connection is closed" de `AtrasosUiTest`/`InicioV09UiTest` também apareceu uma vez, localmente. Os dois são intermitentes e ficam anotados para a v1.0.0.
+- As telas de boas-vindas saíram com o título preto no fundo preto: faltava a superfície com a cor do texto. Corrigido antes do PR.
+- O GitHub Release antigo dizia "versão play" para o APK; agora é a "versão do GitHub". O comentário do `release.yml` tinha um `\n` literal desde a v0.10.1, também corrigido.
+
+**Não testado nesta rodada:** o Play Protect com a atualização do pessoal num celular de verdade. Não havia emulador com Play Protect, e o Claude não instala nada no celular do dono. O teste ficou no roteiro do dono; se bloquear, o pessoal volta a ser instalado à mão.
+
+**Testes:** novos `RascunhosNoBackupTest`, `RascunhosUiTest`, `AnimacoesTest`, `AberturaUiTest`, `NovidadesTest`, `AtualizadorTest`, `AtualizacoesUiTest`; no PC, `PcIndependenteTest` e `SobreTest` (88 testes, 1 pulado). Os testes de regra financeira não mudaram.
+
+---
 ## v0.12.0 - Hora nas movimentações, "Falta pagar" e notificações que pagam contas
 
 **De onde veio:** o briefing de 16/12/2026, com os achados do uso real. O celular v0.12.0 e o PC 0.4.0 saem juntos.

@@ -13,4 +13,4 @@ App Android de finanças pessoais (Kotlin + Compose + Room), 100% offline, de us
 
 ## Ambiente (Windows)
 - Ferramentas (JDK 21, Android SDK, Git, GitHub CLI, Gradle) numa pasta local de ferramentas, fora do repositório. O login do `gh` fica nessa pasta, apontado por `GH_CONFIG_DIR`.
-- Testes: `.\gradlew.bat testPessoalDebugUnitTest -Proborazzi.test.record=true` (v0.9: versões pessoal e play, ADR 0037) (as capturas de tela vão para `app/build/outputs/roborazzi/`).
+- Testes: `.\gradlew.bat testPessoalDebugUnitTest -Proborazzi.test.record=true` (v0.13: três versões, pessoal, github e play, ADRs 0037 e 0041; o atualizador fica em `app/src/atualizador` e os testes dele em `app/src/testAtualizador`) (as capturas de tela vão para `app/build/outputs/roborazzi/`).

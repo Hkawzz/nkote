@@ -134,8 +134,9 @@ fun SobreTela(aoVoltar: () -> Unit) {
                 color = MaterialTheme.colorScheme.primary,
             )
             Text(
-                "Finanças pessoais, 100% offline. Seus dados ficam só neste aparelho: " +
-                    "o app não usa internet, não tem login e não envia nada para lugar nenhum.",
+                // v0.13 (item 11): a versão do GitHub usa a internet só para procurar e baixar a versão nova.
+                com.hkawzz.nkote.versao.AtualizacaoDaVersao.TEXTO_DA_INTERNET ?: ("Finanças pessoais, 100% offline. Seus dados ficam só neste aparelho: " +
+                    "o app não usa internet, não tem login e não envia nada para lugar nenhum."),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -147,6 +148,8 @@ fun SobreTela(aoVoltar: () -> Unit) {
                 androidx.compose.material3.OutlinedButton(onClick = { verNovidades = true }) { Text("Novidades desta versão") }
                 if (verNovidades) com.hkawzz.nkote.ui.novidades.NovidadesFolha(novidades) { verNovidades = false }
             }
+            // v0.13 (item 11, ADR 0041): "Atualizações" nas versões pessoal e do GitHub (a da Play não tem).
+            com.hkawzz.nkote.versao.AtualizacaoDaVersao.Secao()
             Text("Política de privacidade", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = Espaco.s))
             if (Contato.POLITICA_DE_PRIVACIDADE.isBlank()) {
                 Text(Contato.TEXTO_PROVISORIO_PRIVACIDADE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)

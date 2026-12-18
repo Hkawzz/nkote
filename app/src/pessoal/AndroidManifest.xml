@@ -2,7 +2,13 @@
 <!-- v0.9 (item 10, ADR 0037): SÓ na versão pessoal. A versão play não tem este serviço nem a permissão
      (o CI confere o manifesto final da play com a tarefa verificarManifestoPlay). -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- v0.13 (item 11, ADR 0041): pedir ao Android para instalar a versão nova da pasta atualizacoes
+         (sempre com a confirmação do sistema). Sem internet. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application>
+        <receiver
+            android:name="com.hkawzz.nkote.atualizador.RespostaDaInstalacao"
+            android:exported="false" />
         <service
             android:name="com.hkawzz.nkote.versao.LeitorDeNotificacoes"
             android:exported="true"
