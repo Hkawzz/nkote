@@ -48,3 +48,14 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0042](0042-pre-requisitos-da-sincronizacao.md) | Pré-requisitos da sincronização com o PC (esquema, auditoria, banco do PC) | Aceita |
 | [0043](0043-sincronizacao-celular-pc.md) | Sincronização entre o celular e o PC por uma pasta (banco 11) | Aceita |
 | [0044](0044-drive-entregar-a-lista-nova.md) | Pedir ao Drive a lista nova antes de ler, e avisar quando faltam lotes | Aceita (esperando o teste no celular) |
+| [0045](0045-hora-da-movimentacao.md) | Hora da movimentação (v0.12, banco 12; PC 0.4.0) | Aceita |
+| [0046](0046-notificacao-paga-conta-e-historico.md) | Notificação que pagou uma conta, e o histórico do sino (v0.12, só a versão pessoal) | Aceita |
+| [0047](0047-ligar-em-qualquer-ordem.md) | Ligar a sincronização em qualquer ordem, com conflito de 3 escolhas (v0.13, PC 0.5.0) | Aceita |
+| [0048](0048-presenca-e-demora.md) | A demora do celular para o PC e a presença de cada aparelho (v0.13, PC 0.5.0) | Aceita |
+| [0049](0049-selo-e-conflito-no-celular.md) | Selo da sincronização na Início e conflito ao ligar no celular (v0.13) | Aceita |
+| [0050](0050-modo-simulacao.md) | Modo simulação (v0.13) | Aceita |
+| [0051](0051-conferencia-do-backup.md) | Conferência do backup (v0.13 · PC 0.5.0) | Aceita |
+| [0052](0052-desfazer-no-celular.md) | "Desfazer" no celular (v0.13) | Aceita |
+| [0053](0053-rascunhos-no-celular.md) | Rascunhos no celular | Aceita |
+| [0054](0054-padrao-de-movimento.md) | Um padrão de movimento | Aceita |
+| [0055](0055-boas-vindas-e-novidades.md) | Boas-vindas e "Novidades da versão" | Aceita |

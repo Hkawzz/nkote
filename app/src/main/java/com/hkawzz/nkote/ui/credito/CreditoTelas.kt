@@ -380,10 +380,18 @@ fun ContaCreditoTela(
                 androidx.compose.material3.TextButton(onClick = { abertasPagas = !abertasPagas }, modifier = Modifier.padding(horizontal = Espaco.s)) {
                     Text((if (abertasPagas) "▾ " else "▸ ") + "Pagas (${pagas.size})")
                 }
-                if (abertasPagas) NkCard {
-                    pagas.forEachIndexed { i, f ->
-                        if (i > 0) NkDivisor()
-                        LinhaFatura(f, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
+                // v0.13 (ADR 0054): abre e fecha no padrão de movimento.
+                val reduzidas = com.hkawzz.nkote.ui.theme.LocalAnimacoesReduzidas.current
+                androidx.compose.animation.AnimatedVisibility(
+                    abertasPagas,
+                    enter = com.hkawzz.nkote.ui.theme.Movimento.expandir(reduzidas),
+                    exit = com.hkawzz.nkote.ui.theme.Movimento.recolher(reduzidas),
+                ) {
+                    NkCard {
+                        pagas.forEachIndexed { i, f ->
+                            if (i > 0) NkDivisor()
+                            LinhaFatura(f, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
+                        }
                     }
                 }
             }

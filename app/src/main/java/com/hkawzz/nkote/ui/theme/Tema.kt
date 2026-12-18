@@ -4,6 +4,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 
 // Tema escuro, único na v0.1. Não há tema claro nem cores dinâmicas (Material You),
 // para a identidade visual ser sempre a mesma.
@@ -42,10 +44,19 @@ private val Formas = Shapes(
 
 @Composable
 fun NkPayTema(content: @Composable () -> Unit) {
-    MaterialTheme(
-        colorScheme = EsquemaEscuro,
-        typography = Tipografia,
-        shapes = Formas,
-        content = content,
-    )
+    // v0.13 (ADR 0054): "Remover animações" do Android vale para o app todo. Relido ao voltar para o app.
+    val contexto = androidx.compose.ui.platform.LocalContext.current
+    var reduzidas by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(Movimento.reduzidasNoSistema(contexto)) }
+    androidx.lifecycle.compose.LifecycleResumeEffect(contexto) {
+        reduzidas = Movimento.reduzidasNoSistema(contexto)
+        onPauseOrDispose {}
+    }
+    androidx.compose.runtime.CompositionLocalProvider(LocalAnimacoesReduzidas provides reduzidas) {
+        MaterialTheme(
+            colorScheme = EsquemaEscuro,
+            typography = Tipografia,
+            shapes = Formas,
+            content = content,
+        )
+    }
 }

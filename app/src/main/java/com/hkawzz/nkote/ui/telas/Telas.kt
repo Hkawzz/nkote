@@ -34,6 +34,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import com.hkawzz.nkote.ui.novidades.doApp
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -137,6 +140,13 @@ fun SobreTela(aoVoltar: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             val context = androidx.compose.ui.platform.LocalContext.current
+            // v0.13 (item 10, ADR 0055): a folha de Novidades da versão instalada.
+            val novidades = androidx.compose.runtime.remember { com.hkawzz.nkote.novidades.LeitorDeNovidades.doApp(context, BuildConfig.FLAVOR) }
+            var verNovidades by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+            if (novidades != null) {
+                androidx.compose.material3.OutlinedButton(onClick = { verNovidades = true }) { Text("Novidades desta versão") }
+                if (verNovidades) com.hkawzz.nkote.ui.novidades.NovidadesFolha(novidades) { verNovidades = false }
+            }
             Text("Política de privacidade", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = Espaco.s))
             if (Contato.POLITICA_DE_PRIVACIDADE.isBlank()) {
                 Text(Contato.TEXTO_PROVISORIO_PRIVACIDADE, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
