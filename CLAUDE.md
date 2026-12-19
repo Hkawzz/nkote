@@ -3,6 +3,7 @@
 App Android de finanças pessoais (Kotlin + Compose + Room), 100% offline, de uso pessoal. **O app está em uso com dados financeiros reais: preservar os dados é prioridade absoluta.**
 
 ## Regras do projeto
+- **Paridade celular × PC.** Toda função nova ou mudada no celular entra no PC na mesma versão, e vice-versa, chamando o mesmo serviço do `:nucleo`, com os mesmos textos, campos, validações e "Desfazer". Ficam de fora só as coisas do aparelho: no celular, notificações dos bancos e pré-registros, otimização de bateria e gestos de toque; no PC, exportar CSV, bandeja do Windows, vigia da pasta e atalhos de teclado. O relato de cada versão traz a tabela "celular × PC" (cada função: tem nos dois? sim / não / do aparelho). Se uma função não couber num dos dois nesta versão, o relato diz qual e por quê.
 - **A cada versão publicada, atualize `docs/RELATORIO.md`**: adicione a seção da versão no topo e a linha na tabela (o que foi feito, PRs, decisões, problemas e testes), além do `CHANGELOG.md`.
 - Documentação, commits e PRs em português, explicando o *porquê* em linguagem simples. Commits em Conventional Commits.
 - Fluxo: branch → PR → CI verde → merge → tag `vX.Y.Z` (o `release.yml` assina e publica). A `main` sempre compila.
