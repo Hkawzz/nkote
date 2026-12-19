@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.hkawzz.nkote.AppContainer
+import com.hkawzz.nkote.FecharNoFim
 import com.hkawzz.nkote.dados.ArquivoDeBackup
 import com.hkawzz.nkote.dados.FichaDaSimulacao
 import com.hkawzz.nkote.dados.NkPayBanco
@@ -29,7 +30,6 @@ import com.hkawzz.nkote.ui.LocalSimulando
 import com.hkawzz.nkote.ui.NkPayApp
 import com.hkawzz.nkote.ui.theme.NkPayTema
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -52,8 +52,10 @@ import java.time.LocalDate
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h891dp-xxhdpi")
 class SimulacoesTest {
-    @get:Rule val regra = createComposeRule()
-    @get:Rule val tmp = TemporaryFolder()
+    // v1.0.0 (item 10): a pasta temporária some por último; antes, os bancos fecham depois de a tela sair.
+    @get:Rule(order = 0) val tmp = TemporaryFolder()
+    @get:Rule(order = 1) val fim = FecharNoFim()
+    @get:Rule(order = 2) val regra = createComposeRule()
 
     class BackupNaMemoria : PastaDeBackup {
         val arquivos = mutableMapOf<String, ByteArrayOutputStream>()
@@ -73,26 +75,29 @@ class SimulacoesTest {
     private suspend fun despesa(c: AppContainer, valor: Long, descricao: String) =
         ok(c.movimentacoes.criar(Movimentacao("", TipoMovimentacao.DESPESA, LocalDate.of(2026, 12, 10), valor, pix, null, null, descricao)))
 
+    private val criadas = mutableListOf<Simulacoes>()
+
     private fun simulacoes() = Simulacoes(
         contexto, real,
         abrirBanco = { Room.databaseBuilder(contexto, NkPayBanco::class.java, arquivo.path).build().also { abertos += it } },
         arquivoDoBanco = { arquivo },
         pastaDoBackup = { backup },
-    )
+    ).also { criadas += it }
 
     @Before fun montar(): Unit = runBlocking {
         arquivo = File(tmp.newFolder("bancos"), "simulacao.db")
         File(contexto.filesDir, "simulacao").deleteRecursively()
         File(contexto.filesDir, "simulacoes").deleteRecursively()
-        real = AppContainer(Room.inMemoryDatabaseBuilder(contexto, NkPayBanco::class.java).build(), RelogioDaSincronizacao(RelogioDoSistema), pastaCopias = tmp.newFolder())
+        real = fim.container(AppContainer(Room.inMemoryDatabaseBuilder(contexto, NkPayBanco::class.java).build(), RelogioDaSincronizacao(RelogioDoSistema), pastaCopias = tmp.newFolder()))
         real.categorias.garantirCategoriasIniciais()
         pix = ok(real.contas.criar(Conta("", "Pix ficticio", Natureza.PROPRIO, null, 50_000, LocalDate.of(2026, 12, 1))))
         despesa(real, 1_200, "Mercado")
-    }
-
-    @After fun fechar() {
-        abertos.forEach { runCatching { it.close() } }
-        real.banco.close()
+        // Depois de a tela sair (e antes do app de verdade): o container da simulação que ficou
+        // aberta para as consultas antes de o banco dela fechar.
+        fim.depois {
+            criadas.forEach { s -> s.atual.value?.let { runCatching { it.fechar() } } }
+            abertos.forEach { runCatching { it.close() } }
+        }
     }
 
     @Test fun `comecar dos numeros de agora e salvar leva so as mudancas`(): Unit = runBlocking {
@@ -133,7 +138,10 @@ class SimulacoesTest {
         val s = simulacoes()
         s.comecar(FichaDaSimulacao.ORIGEM_AGORA, s.backupDeAgora())
         despesa(s.atual.value!!, 30_000, "Notebook simulado")
-        s.atual.value!!.banco.close()
+        // Fechar o app: as consultas do container param antes de o banco fechar. Com só
+        // `banco.close()`, uma consulta viva reabria o arquivo e o segundo banco não abria
+        // (SQLiteCantOpenDatabaseException no CI do #102).
+        s.atual.value!!.fechar()
         // O app abre de novo: a interface volta para a simulação, com o que foi feito nela.
         val depois = simulacoes()
         depois.abrirSeExistir()
