@@ -59,3 +59,5 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0053](0053-rascunhos-no-celular.md) | Rascunhos no celular | Aceita |
 | [0054](0054-padrao-de-movimento.md) | Um padrão de movimento | Aceita |
 | [0055](0055-boas-vindas-e-novidades.md) | Boas-vindas e "Novidades da versão" | Aceita |
+| [0056](0056-campo-de-valor-no-nucleo.md) | Campo de valor "igual aos bancos", com a regra no `:nucleo` (v1.0.0 · PC 1.0.0) | Aceita |
+| [0057](0057-paridade-celular-pc.md) | Paridade celular × PC | Aceita |
