@@ -14,6 +14,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.hkawzz.nkote.AppContainer
+import com.hkawzz.nkote.FecharNoFim
 import com.hkawzz.nkote.dados.ContaFixaRepositorio.OcorrenciaAtrasada
 import com.hkawzz.nkote.dados.NkPayBanco
 import com.hkawzz.nkote.dados.NovaCompra
@@ -29,7 +30,6 @@ import com.hkawzz.nkote.ui.apagar.APagarTela
 import com.hkawzz.nkote.ui.theme.NkPayTema
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -47,7 +47,9 @@ import java.time.YearMonth
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w411dp-h1600dp-xxhdpi")
 class AtrasosUiTest {
-    @get:Rule val regra = createComposeRule()
+    // v1.0.0 (item 10): o banco fecha depois de a tela sair (FecharNoFim por fora da regra do Compose).
+    @get:Rule(order = 0) val fim = FecharNoFim()
+    @get:Rule(order = 1) val regra = createComposeRule()
     private lateinit var banco: NkPayBanco
     private lateinit var container: AppContainer
     private val hoje = LocalDate.of(2026, 12, 1)
@@ -56,11 +58,9 @@ class AtrasosUiTest {
     @Before
     fun abrir() {
         banco = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), NkPayBanco::class.java).build()
-        container = AppContainer(banco, RelogioFalso())
+        container = fim.container(AppContainer(banco, RelogioFalso()))
         runBlocking { container.categorias.garantirCategoriasIniciais() }
     }
-
-    @After fun fechar() = banco.close()
 
     private fun <T> ok(r: Resultado<T>) = (r as Resultado.Sucesso).valor
     private fun esperar(texto: String) = regra.waitUntil(10_000) { regra.onAllNodes(hasText(texto, substring = true)).fetchSemanticsNodes().isNotEmpty() }
