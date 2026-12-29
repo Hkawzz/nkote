@@ -654,13 +654,25 @@ São **reservas virtuais** sobre o dinheiro próprio: o dinheiro continua na con
 > Exemplo: com o dinheiro próprio em R$ 1.500,00, uma reserva de R$ 400,00 deixa o disponível em R$ 1.100,00. Uma nova reserva de R$ 1.200,00 é bloqueada.
 
 ### 7.6 Virada do mês: Preparar próximo mês ✅ v0.6
-Assistente **"Preparar [mês]"** (em A pagar, e sugerido na virada do mês). **Nada é gravado antes da confirmação final.** Ver [0026](decisoes/0026-preparar-mes.md).
+Assistente **"Preparar [mês]"**, o único botão de A pagar para lançar as contas fixas (em destaque na virada do mês, enquanto faltar alguma). Quem não tem conta fixa vê "Cadastrar contas fixas". **Nada é gravado antes da confirmação final.** Ver [0026](decisoes/0026-preparar-mes.md).
 1. **Contas fixas:** as ativas que ainda não entraram no mês, **todas marcadas**, com o valor sugerido (o do mês anterior; sem ele, o valor padrão), editável. Desmarcar = não entra.
 2. **Parcelas previstas:** faturas de cartão, parcelas de crediário e de empréstimo do mês, **só para conferência** (já existem), com o total que será cobrado, juros incluídos.
-3. **Pendências atrasadas:** contas a pagar não quitadas de meses anteriores (**fora** as faturas, que ficam no mês original pela 6B.4), todas **desmarcadas**. As marcadas passam a aparecer **também** no mês novo, com o vencimento, o valor e o mês de referência **originais**, e continuam "atrasadas". As não marcadas continuam visíveis como pendentes no mês original. **Nada some.**
-4. **Revisão:** o que entra e o total previsto do mês. Só então a confirmação grava tudo **numa transação**, com auditoria.
+3. **O que falta pagar de antes** (v1.0.0): tudo o que falta pagar de meses anteriores (contas, faturas, crediário e parcelas de empréstimo), **só para conferência, sem marcar nada**, separado em **atrasadas**, **ainda não venceram** e **sem vencimento**. "Venceu" só aparece em conta que já venceu.
+4. **Revisão:** três partes, separadas: **contas do mês** (as já lançadas e as fixas que entram agora), **parcelas do mês** e **o que falta de antes**. O total é o **"Falta pagar"** que A pagar mostra depois de confirmar. Só então a confirmação grava tudo **numa transação**, com auditoria.
 
-Rodar o assistente de novo para o mesmo mês **não duplica nada** (contas fixas já lançadas e pendências já levadas não aparecem de novo).
+Rodar o assistente de novo para o mesmo mês **não duplica nada** (contas fixas já lançadas não aparecem de novo).
+
+**Seções de A pagar** (v1.0.0, iguais no celular e no PC), nesta ordem. Cada conta em aberto aparece em **uma só**:
+- **Atrasadas:** o que já venceu, de qualquer mês até o visto, em vermelho, com "venceu há X dias".
+- **Vencem antes de [mês]:** de meses anteriores ao visto e ainda não vencidas, com o mês delas e "vence em X dias", em amarelo.
+- **Sem vencimento, de meses anteriores**, se houver.
+- **As do mês visto.** "Deste mês" só tem contas do próprio mês.
+
+O status é sempre calculado pela data de **hoje**, não pelo mês visto. No dia do vencimento a conta ainda "vence hoje"; no dia seguinte está atrasada.
+
+As contas marcadas como **levadas** (v0.6 a v0.13) seguem a mesma divisão, pela situação real. As marcações continuam guardadas, mas o app não cria novas.
+
+> Exemplo: hoje é 28/12/2026 e o mês visto é fevereiro. Um conserto que venceu em 15/11 está em "Atrasadas" ("venceu há 43 dias"). O seguro de janeiro, que vence em 10/01, está em "Vencem antes de fevereiro" ("vence em 13 dias").
 
 - O vencimento pode ficar vazio.
 

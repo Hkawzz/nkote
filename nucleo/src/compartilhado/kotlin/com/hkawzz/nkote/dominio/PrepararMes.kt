@@ -48,19 +48,13 @@ object PrepararMes {
         return (credito + emprestimos).sortedWith(compareBy({ it.vencimento == null }, { it.vencimento }, { it.titulo }))
     }
 
-    /** Passo 3: pendências de meses anteriores ainda não levadas para [mes] (fora faturas e parcelas). */
+    /**
+     * Pendências de meses anteriores ainda não levadas para [mes] (fora faturas e parcelas).
+     * Desde a v1.0.0 as telas não usam mais: o passo 3 é só conferência (`ListaAPagar.faltaDeAntes`)
+     * e a revisão sai de `ListaAPagar.revisao`.
+     */
     fun pendencias(v: VisaoAPagar, mes: YearMonth, hoje: LocalDate): List<SituacaoObrigacao> =
         v.pendentesAnteriores(mes, hoje).sortedWith(compareBy({ it.obrigacao.mesReferencia }, { it.obrigacao.vencimento }))
-
-    /**
-     * Passo 4: total previsto do mês = o que já está no mês e falta pagar + as contas fixas
-     * escolhidas + as pendências levadas + as parcelas previstas.
-     */
-    fun totalPrevisto(
-        v: VisaoAPagar, mes: YearMonth, hoje: LocalDate,
-        fixasEscolhidas: Collection<Long>, pendenciasLevadas: Collection<SituacaoObrigacao>, parcelas: Collection<ParcelaPrevista>,
-    ): Long = v.doMes(mes, hoje).filter { it.status != StatusObrigacao.QUITADA }.sumOf { maxOf(0, it.restante) } +
-        fixasEscolhidas.sum() + pendenciasLevadas.sumOf { maxOf(0, it.restante) } + parcelas.sumOf { it.valor }
 
     /** A sugestão aparece quando o mês ainda tem contas fixas a lançar. */
     fun deveSugerir(v: VisaoAPagar, mes: YearMonth): Boolean = fixas(v, mes).isNotEmpty()

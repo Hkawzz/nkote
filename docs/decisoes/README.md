@@ -29,7 +29,7 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0023](0023-inicio-saldo-e-ajuda.md) | Início: Saldo disponível, Resumo pelo fluxo e ajuda | Aceita |
 | [0024](0024-banco-v5.md) | Banco versão 5: juros do parcelamento e pendências levadas | Aceita |
 | [0025](0025-juros-do-parcelamento.md) | Juros do parcelamento no cartão e no crediário (D-A1 c), com a limitação conhecida | Aceita |
-| [0026](0026-preparar-mes.md) | Preparar próximo mês | Aceita |
+| [0026](0026-preparar-mes.md) | Preparar próximo mês (revista na v1.0.0: um botão só, nada é "levado") | Aceita |
 | [0027](0027-excluir-e-arquivar-terceiros.md) | Excluir e arquivar cartões, crediários e pessoas | Aceita |
 | [0028](0028-banco-v6.md) | Banco versão 6: objetivos e movimentos de reserva | Aceita |
 | [0029](0029-objetivos.md) | Objetivos: reservas virtuais sobre o dinheiro próprio (O1 b, O2 a, O3 a) | Substituída em parte pela 0032 |

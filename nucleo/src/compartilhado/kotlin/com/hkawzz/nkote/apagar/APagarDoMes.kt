@@ -45,6 +45,16 @@ data class ListaAPagar(
     val aVencer: List<ItemAPagar>,
     val pagas: List<ItemAPagar>,
 ) {
+    // v1.0.0 (regra 7.6): as seções da tela, iguais no celular e no PC. O que já venceu fica em
+    // [atrasadas]; o resto em aberto se divide pelo mês da própria conta, sem repetir nada.
+
+    /** Contas do próprio mês que ainda não venceram (ou não têm vencimento). */
+    val doMes: List<ItemAPagar> get() = aVencer.filter { it.referencia == null }
+    /** "Vencem antes de <mês>": de meses anteriores ao visto, com vencimento que ainda não chegou. */
+    val deAntesAVencer: List<ItemAPagar> get() = aVencer.filter { it.referencia != null && it.vencimento != null }
+    /** "Sem vencimento, de meses anteriores". */
+    val deAntesSemVencimento: List<ItemAPagar> get() = aVencer.filter { it.referencia != null && it.vencimento == null }
+
     /** Falta pagar = tudo o que não está pago (igual ao "Falta pagar" do celular). */
     val falta: Long get() = (atrasadas + aVencer).sumOf { it.restante }
     val jaPago: Long get() = pagas.sumOf { it.valor } + (atrasadas + aVencer).sumOf { it.pago }
@@ -62,8 +72,11 @@ fun montarAPagar(v: Visoes, mes: YearMonth, hoje: LocalDate): ListaAPagar {
 
     // Contas (fixas e avulsas): as do mês e as pendentes de meses anteriores. As parcelas de
     // cartão/crediário aparecem por fatura e as de empréstimo pelo empréstimo (abaixo).
+    // v1.0.0: uma conta "levada" (v0.6) vale pela situação real dela: enquanto falta pagar, entra
+    // como conta do mês dela; paga, fica só no mês dela. A marcação continua guardada no banco.
     val contas = (va.doMes(mes, hoje) + va.pendentesAnteriores(mes, hoje))
         .distinctBy { it.obrigacao.id }
+        .filter { s -> val m = s.obrigacao.mesReferencia; m == mes || (m != null && m < mes && s.status != StatusObrigacao.QUITADA) }
         .filter { it.obrigacao.emprestimoId == null && it.obrigacao.origem != OrigemObrigacao.EMPRESTIMO }
     for (s in contas) {
         val o = s.obrigacao
@@ -71,7 +84,7 @@ fun montarAPagar(v: Visoes, mes: YearMonth, hoje: LocalDate): ListaAPagar {
             o.id, if (o.origem == OrigemObrigacao.FIXA) TipoDeItem.CONTA_FIXA else TipoDeItem.CONTA_AVULSA, o.descricao, o.vencimento,
             restante = if (s.status == StatusObrigacao.QUITADA) 0 else maxOf(0, s.restante),
             valor = if (s.status == StatusObrigacao.QUITADA) o.valorPrevisto + s.acrescimos - s.abatimentos else s.restante,
-            pago = s.pago, status = s.status, referencia = o.mesReferencia?.takeIf { it != mes }, categoriaId = o.categoriaId,
+            pago = s.pago, status = s.status, referencia = o.mesReferencia.takeIf { it != mes }, categoriaId = o.categoriaId,
         )
     }
 

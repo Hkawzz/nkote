@@ -39,8 +39,8 @@ O NKote é **outro app** para o Android (identificador novo): os dados chegam pe
 - [ ] **(v0.8) Excluir protegido:** excluir por aqui o pagamento de uma fatura, de uma parcela de empréstimo, um guardar/retirar de caixinha ou o pagamento de uma conta → aparece "Não dá para excluir por aqui", com o motivo e o botão **Abrir cartão / empréstimo / caixinha / conta a pagar**, que leva à tela onde se desfaz.
 
 ## 3. A pagar e Preparar mês (aba A pagar)
-- [ ] Mais → Contas fixas → "Aluguel teste" R$ 80,00, vence dia 10. A pagar → **Lançar contas fixas** → ela entra no mês com vencimento no dia 10.
-- [ ] Lançar de novo no mesmo mês → **não** duplica ("já lançadas").
+- [ ] Mais → Contas fixas → "Aluguel teste" R$ 80,00, vence dia 10. A pagar → **Preparar [mês]** → Confirmar → ela entra no mês com vencimento no dia 10.
+- [ ] Preparar o mesmo mês de novo → **não** duplica ("Todas as contas fixas deste mês já foram lançadas").
 - [ ] **Pagar** R$ 30,00 (parcial) → status **Parcial**, restante **R$ 50,00**; despesa de R$ 30,00 no mês.
 - [ ] Pagar R$ 52,00 classificando R$ 2,00 como **multa** → quitada; despesa de R$ 52,00 (R$ 50,00 + R$ 2,00 de multa em Encargos financeiros).
 - [ ] Numa conta de R$ 40,00, pagar R$ 35,00 com **desconto** → quitada; despesa de R$ 35,00; "Descontos obtidos" nas Análises **+R$ 5,00**.
