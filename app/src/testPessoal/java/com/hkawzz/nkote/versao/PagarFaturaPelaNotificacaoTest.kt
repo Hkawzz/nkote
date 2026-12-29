@@ -38,7 +38,14 @@ import java.time.LocalDate
 @Config(qualifiers = "w411dp-h1200dp-xhdpi")
 class PagarFaturaPelaNotificacaoTest {
     @get:Rule(order = 0) val fim = FecharNoFim()
-    @get:Rule(order = 1) val regra = createComposeRule()
+
+    /**
+     * Com o despachante padrão do teste, a consulta da tela gravava o resultado na linha de execução do
+     * banco enquanto a tela se desenhava, e às vezes a tela ficava em "Carregando…". No app, o resultado
+     * volta sempre pela linha principal; este despachante faz o mesmo aqui.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class, androidx.compose.ui.test.ExperimentalTestApi::class)
+    @get:Rule(order = 1) val regra = createComposeRule(effectContext = kotlinx.coroutines.test.StandardTestDispatcher())
 
     private fun <T> ok(r: Resultado<T>) = when (r) { is Resultado.Sucesso -> r.valor; is Resultado.Falha -> error(r.mensagem) }
     private fun esperar(texto: String) = regra.waitUntil(10_000) { regra.onAllNodes(hasText(texto, substring = true)).fetchSemanticsNodes().isNotEmpty() }
