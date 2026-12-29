@@ -25,6 +25,7 @@ import com.hkawzz.nkote.dominio.VisaoFinanceira
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -36,19 +37,10 @@ import kotlinx.coroutines.launch
  * Injeção de dependência manual: este objeto cria os repositórios UMA vez
  * e os entrega para quem precisar. Sem Hilt/Dagger (docs/decisoes/0001-stack.md).
  */
-/**
- * Se o banco for fechado com uma leitura em andamento (acontece nos testes, que fecham o
- * banco ao terminar), a visão mantém o último valor em vez de derrubar o processo.
- * Qualquer outro erro continua sendo lançado.
- */
-private fun semBanco(e: Throwable) {
-    if (e !is IllegalStateException) throw e
-}
-
 class AppContainer(
     val banco: NkPayBanco,
     val relogio: Relogio = RelogioDoSistema,
-    escopo: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
+    private val escopo: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.Default),
     pastaCopias: File = File(System.getProperty("java.io.tmpdir"), "nkpay-copias"),
     registroBackup: RegistroDeBackup = RegistroDeBackupEmMemoria(),
     /** v0.8: avisos de uma vez só (ex.: a mensagem da conversão V3). Não é dado financeiro. */
@@ -61,6 +53,27 @@ class AppContainer(
     /** v0.13 (item 8, ADR 0053): os rascunhos, no mesmo formato do PC. Fora do banco; vão dentro do backup. */
     val rascunhos: com.hkawzz.nkote.rascunhos.ArquivosDeRascunho by lazy {
         com.hkawzz.nkote.rascunhos.ArquivosDeRascunho(pastaDosRascunhos ?: java.nio.file.Files.createTempDirectory("nkote-rascunhos").toFile())
+    }
+
+    /**
+     * Se o banco for fechado com uma leitura em andamento (acontece nos testes, que fecham o
+     * banco ao terminar), a visão mantém o último valor e para de ler, em vez de derrubar o
+     * processo. v1.0.0 (item 10): com o banco já fechado, qualquer erro da leitura é engolido
+     * (o SQLite fechado lança tipos diferentes conforme o momento); antes só o
+     * IllegalStateException era, e os outros escapavam e derrubavam o teste seguinte, que
+     * nada tinha a ver. Com o banco aberto, qualquer erro que não seja esse continua sendo lançado.
+     */
+    private fun semBanco(e: Throwable) {
+        if (e !is IllegalStateException && banco.isOpen) throw e
+    }
+
+    /**
+     * v1.0.0 (item 10): para as visões e só depois fecha o banco. Nenhuma consulta fica viva
+     * para ler (ou reabrir) um banco fechado. Os testes usam isto no lugar de `banco.close()`.
+     */
+    suspend fun fechar() {
+        escopo.coroutineContext[kotlinx.coroutines.Job]?.cancelAndJoin()
+        banco.close()
     }
 
     private val auditor = Auditor(banco.auditoriaDao(), relogio)

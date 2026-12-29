@@ -77,9 +77,9 @@ fun CampoDinheiro(
         // O cursor fica sempre no fim: cada dígito novo entra pela direita.
         value = TextFieldValue(exibido, selection = TextRange(exibido.length)),
         onValueChange = { novo ->
-            val digitos = novo.text.filter { it.isDigit() }.trimStart('0')
-            val valor = if (digitos.isEmpty()) 0L else digitos.take(11).toLong()
-            if (valor <= Dinheiro.LIMITE_CENTAVOS) emitir(valor, negativo)
+            // v1.0.0 (item 5, ADR 0056): a regra é do :nucleo, a mesma do PC (e colar "1.234,56" troca o valor).
+            val valor = com.hkawzz.nkote.dominio.DigitacaoDeValor.aplicar(exibido, novo.text)
+            if (valor != null) emitir(if (valor < 0) -valor else valor, if (valor < 0) permitirNegativo else negativo)
         },
         label = { Text(rotulo) },
         prefix = { Text(if (negativo) "-R$ " else "R$ ") },

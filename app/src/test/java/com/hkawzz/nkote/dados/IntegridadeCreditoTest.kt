@@ -9,7 +9,7 @@ import com.hkawzz.nkote.dominio.Movimentacao
 import com.hkawzz.nkote.dominio.Natureza
 import com.hkawzz.nkote.dominio.TipoMovimentacao
 import com.hkawzz.nkote.dominio.Validacao
-import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -18,7 +18,12 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import java.time.LocalDate
 
-/** Regra 6B.7 / ADR 0017: contas de crédito não aceitam lançamentos avulsos, venha de onde vier. */
+/**
+ * Regra 6B.7 / ADR 0017: contas de crédito não aceitam lançamentos avulsos, venha de onde vier.
+ * v1.0.0 (item 10): runBlocking em vez de runTest. O runTest reprova o teste por exceções de
+ * qualquer corrotina solta no processo (a leitura de um banco que outro teste fechou), e este
+ * teste não usa tempo virtual.
+ */
 @RunWith(AndroidJUnit4::class)
 class IntegridadeCreditoTest {
     private lateinit var banco: NkPayBanco
@@ -30,7 +35,7 @@ class IntegridadeCreditoTest {
     private lateinit var loja: String
 
     @Before
-    fun abrir() = runTest {
+    fun abrir(): Unit = runBlocking {
         banco = Room.inMemoryDatabaseBuilder(ApplicationProvider.getApplicationContext<Context>(), NkPayBanco::class.java).allowMainThreadQueries().build()
         val relogio = RelogioFalso()
         val auditor = Auditor(banco.auditoriaDao(), relogio)
@@ -44,7 +49,7 @@ class IntegridadeCreditoTest {
     @After fun fechar() = banco.close()
 
     @Test
-    fun `entrada despesa ajuste e transferencia avulsos em conta de credito sao recusados`() = runTest {
+    fun `entrada despesa ajuste e transferencia avulsos em conta de credito sao recusados`(): Unit = runBlocking {
         val tentativas = listOf(
             Movimentacao("", TipoMovimentacao.DESPESA, dia, 1_000, cartao),
             Movimentacao("", TipoMovimentacao.ENTRADA, dia, 1_000, loja),
@@ -63,13 +68,13 @@ class IntegridadeCreditoTest {
     }
 
     @Test
-    fun `editar uma movimentacao para uma conta de credito e recusado`() = runTest {
+    fun `editar uma movimentacao para uma conta de credito e recusado`(): Unit = runBlocking {
         val id = (movs.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 1_000, pix)) as Resultado.Sucesso).valor
         assertTrue(movs.editar(Movimentacao(id, TipoMovimentacao.DESPESA, dia, 1_000, cartao)) is Resultado.Falha)
     }
 
     @Test
-    fun `conta com lancamentos nao vira cartao e cartao guarda limite fechamento e vencimento`() = runTest {
+    fun `conta com lancamentos nao vira cartao e cartao guarda limite fechamento e vencimento`(): Unit = runBlocking {
         movs.criar(Movimentacao("", TipoMovimentacao.DESPESA, dia, 1_000, pix))
         val p = contas.buscar(pix)!!
         assertTrue(contas.editar(p.copy(natureza = Natureza.CARTAO, saldoInicial = 0, diaFechamento = 5, diaVencimento = 12)) is Resultado.Falha)
