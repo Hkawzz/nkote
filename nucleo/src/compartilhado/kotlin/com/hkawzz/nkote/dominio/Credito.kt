@@ -134,7 +134,7 @@ data class VisaoCredito(
                 val quitadaAqui = quitadaPelaFatura && s.restante > 0
                 val parte = parteDaCompra(s.obrigacao)
                 val restanteDela = if (quitadaAqui) 0 else maxOf(0, s.restante)
-                val pendentes = (maxOf(0, s.obrigacao.valorPrevisto - parte) - (jurosResolvidos[s.obrigacao.id] ?: 0)).coerceIn(0, restanteDela)
+                val pendentes = jurosSemPagar(s.obrigacao).coerceIn(0, restanteDela)
                 SituacaoParcela(s, quitadaAqui, parte, pendentes)
             }
             val vencimento = situacoes.mapNotNull { it.obrigacao.vencimento }.maxOrNull()
@@ -172,6 +172,35 @@ data class VisaoCredito(
     private val jurosResolvidos by lazy {
         ajustes.filter { it.natureza == NaturezaAjuste.JUROS_DO_PARCELAMENTO }.groupBy { it.obrigacaoId }.mapValues { (_, l) -> l.sumOf { it.valor } }
     }
+
+    /**
+     * v1.0.0 (ADR 0059): os juros que o desconto de cada parcela consumiu. Só o que passou dos juros
+     * tem movimentação (o ajuste na conta de crédito); o resto do abatimento são juros.
+     */
+    private val jurosDescontados by lazy {
+        val valorDaMov = movimentacoes.associate { it.id to it.valor }
+        ajustes.filter { it.pagamentoId != null && (it.natureza == NaturezaAjuste.DESCONTO || it.natureza == NaturezaAjuste.OUTRO_ABATIMENTO) }
+            .groupBy { it.obrigacaoId }.mapValues { (_, l) -> l.sumOf { a -> a.valor - (a.movimentacaoId?.let { valorDaMov[it] ?: a.valor } ?: 0) } }
+    }
+
+    /** Juros previstos da parcela que ainda não viraram despesa nem foram descontados. */
+    private fun jurosSemPagar(o: Obrigacao): Long =
+        maxOf(0, o.valorPrevisto - parteDaCompra(o) - (jurosResolvidos[o.id] ?: 0) - (jurosDescontados[o.id] ?: 0))
+
+    /**
+     * v1.0.0 (ADR 0059): juros que ainda não foram pagos, mas não cabem no que falta: a parcela (ou a
+     * fatura) já está coberta por pagamentos. Devolve mês → (parcela → juros). Numa conta que fecha é
+     * sempre vazio; aparece ao desfazer um pagamento que levou os juros de uma parcela que continua
+     * paga por outro.
+     */
+    fun jurosSemLugar(contaId: String, hoje: LocalDate): Map<YearMonth, Map<String, Long>> = faturas(contaId, hoje).associate { f ->
+        var sobraDaFatura = f.parcelas.sumOf { it.jurosPendentes } - f.restante
+        f.mes to f.parcelas.mapNotNull { p ->
+            val daFatura = sobraDaFatura.coerceIn(0, p.jurosPendentes)
+            sobraDaFatura -= daFatura
+            (jurosSemPagar(p.obrigacao) - p.jurosPendentes + daFatura).takeIf { it > 0 }?.let { p.obrigacao.id to it }
+        }.toMap()
+    }.filterValues { it.isNotEmpty() }
 
     /** v0.6 (6B.8): a parte da compra numa parcela = original ÷ N, a última absorve os centavos. */
     fun parteDaCompra(o: Obrigacao): Long {
