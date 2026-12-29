@@ -19,6 +19,8 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
+import com.hkawzz.nkote.rascunhos.AreaDaFolha
+import com.hkawzz.nkote.rascunhos.lugarParaInserir
 import com.hkawzz.nkote.rascunhos.CaixaDeTexto
 import com.hkawzz.nkote.rascunhos.Calculadora
 import com.hkawzz.nkote.rascunhos.CartaoDeNumero
@@ -138,9 +140,24 @@ class EstadoDaFolha(visao: VisaoDaFolha, val densidade: Float = 1f) {
         pan = ponto - mundo * (z * densidade)
     }
 
-    /** Onde entra um cartão novo: no meio do que está à vista, um pouco deslocado a cada inserção. */
-    fun pontoParaInserir(): Offset =
-        paraFolha(Offset(tamanhoDaTela.width / 2 - 110 * escala, tamanhoDaTela.height / 3)) + Offset(1f, 1f) * (24f * (insercoes++ % 6))
+    /**
+     * v1.0.0 (item 6, ADR 0060): onde entra um [cartao] novo, pela regra do :nucleo (a mesma do PC):
+     * abaixo do item selecionado, se ele está à vista, ou no lugar livre mais perto do meio. A vista não muda.
+     */
+    fun lugarPara(cartao: CartaoDeNumero, itens: List<ItemDoRascunho>, selecionado: ItemDoRascunho?): Offset {
+        fun area(r: Rect) = AreaDaFolha(r.left, r.top, r.width, r.height)
+        val margem = 12f * densidade
+        val de = paraFolha(Offset(margem, margem))
+        // Embaixo ficam o estado do salvamento e o botão do zoom.
+        val ate = paraFolha(Offset(tamanhoDaTela.width - margem, tamanhoDaTela.height - margem - 36f * densidade))
+        val medida = limitesDe(cartao, tamanhos)
+        val (x, y) = lugarParaInserir(
+            AreaDaFolha(de.x, de.y, ate.x - de.x, ate.y - de.y), medida.width, medida.height,
+            itens.filter { it is CaixaDeTexto || it is CartaoDeNumero }.map { area(limitesDe(it, tamanhos)) },
+            selecionado?.let { area(limitesDe(it, tamanhos)) }, insercoes++,
+        )
+        return Offset(x, y)
+    }
 }
 
 fun DrawScope.desenharGrade(pan: Offset, escala: Float, densidade: Float) {

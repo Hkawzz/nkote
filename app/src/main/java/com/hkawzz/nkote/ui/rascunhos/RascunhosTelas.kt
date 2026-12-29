@@ -429,9 +429,9 @@ fun EditorDaFolha(e: EditorDeRascunho, arquivos: ArquivosDeRascunho, numeros: Li
             folha.campo = TextFieldValue(novo, TextRange(v.selection.min + t.length))
             e.editarTexto(id, novo)
         } else {
-            val p = folha.pontoParaInserir()
-            val cartao = CartaoDeNumero(EditorDeRascunho.novoId(), p.x, p.y, n.chave, n.rotulo, n.valor)
-            e.adicionar(cartao)
+            val cartao = CartaoDeNumero(EditorDeRascunho.novoId(), 0f, 0f, n.chave, n.rotulo, n.valor)
+            val p = folha.lugarPara(cartao, e.itens, e.item(e.selecionado))
+            e.adicionar(cartao.copy(x = p.x, y = p.y))
             e.selecionado = cartao.id
             ferramenta = Ferramenta.SELECIONAR
         }
@@ -754,7 +754,7 @@ private fun BoxScope.ItensSobreAFolha(e: EditorDeRascunho, folha: EstadoDaFolha,
                 Modifier
                     .offset { IntOffset((folha.pan.x + x * folha.escala).roundToInt(), (folha.pan.y + y * folha.escala).roundToInt()) }
                     .graphicsLayer { scaleX = folha.zoom; scaleY = folha.zoom; transformOrigin = TransformOrigin(0f, 0f) }
-                    .onSizeChanged { folha.tamanhos[item.id] = Size(it.width / folha.densidade, it.height / folha.densidade) },
+                    .onSizeChanged { folha.tamanhos[item.id] = Size(it.width / folha.densidade, it.height / folha.densidade) }.testTag("item-${item.id}"),
             ) {
                 when (item) {
                     is CaixaDeTexto ->
