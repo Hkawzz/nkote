@@ -64,3 +64,4 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0058](0058-pagamento-no-cartao.md) | Pagamento no cartão: compras de várias faturas e valor diferente do esperado (v1.0.0) | Aceita |
 | [0059](0059-desfazer-em-qualquer-ordem.md) | Desfazer pagamentos em qualquer ordem: os juros passam para o pagamento que ficou (v1.0.0) | Aceita |
 | [0060](0060-inserir-no-rascunho.md) | Inserir no rascunho onde a tela está, com uma regra só no `:nucleo` (v1.0.0) | Aceita |
+| [0061](0061-buscar-ao-voltar.md) | O celular busca logo que o app volta para a tela, e o selo mostra "Buscando…" (v1.0.0, pessoal) | Aceita |

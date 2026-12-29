@@ -61,6 +61,7 @@ class SeloUiTest {
 
     @After fun fechar() {
         SincronizacaoPessoal.baseNova.value = null
+        SincronizacaoPessoal.buscando.value = 0
         banco.close()
     }
 
@@ -74,6 +75,20 @@ class SeloUiTest {
         // Nenhum PC apareceu ainda e o celular já enviou a base: "Enviado".
         regra.waitUntil(10_000) { regra.onAllNodes(hasText("Sincronizado", substring = true) or hasText("Enviado", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         regra.onRoot().captureRoboImage("build/outputs/roborazzi/v13-inicio-selo-e-faixa.png")
+    }
+
+    @Test
+    fun `o selo mostra Buscando enquanto espera a pasta`() {
+        regra.setContent { NkPayTema { CompositionLocalProvider(LocalContainer provides c) { NkPayApp() } } }
+        fun tem(t: String) = regra.onAllNodes(hasText(t, substring = true)).fetchSemanticsNodes().isNotEmpty()
+        regra.waitUntil(10_000) { tem("Sincronizado") || tem("Enviado") }
+        SincronizacaoPessoal.buscando.value = 1
+        regra.waitUntil(10_000) { tem("Buscando…") }
+        regra.mainClock.autoAdvance = false
+        regra.onRoot().captureRoboImage("build/outputs/roborazzi/v100-inicio-buscando.png")
+        regra.mainClock.autoAdvance = true
+        SincronizacaoPessoal.buscando.value = 0
+        regra.waitUntil(10_000) { !tem("Buscando…") && (tem("Sincronizado") || tem("Enviado")) }
     }
 
     @Test
