@@ -421,7 +421,7 @@ fun EmprestimoTela(id: String, aoVoltar: () -> Unit, aoAbrirParcela: (String) ->
                             titulo = "Parcela ${p.obrigacao.numeroParcela}/${p.obrigacao.totalParcelas}",
                             subtitulo = rotuloDaParcela(p),
                             corSubtitulo = if (p.atrasada) RosaDespesa else corDoStatus(p.situacao.status),
-                            fim = { if (p.restante > 0) NkValor(p.restante, cor = if (p.atrasada) RosaDespesa else null) else NkValor(p.obrigacao.valorPrevisto, tipo = com.hkawzz.nkote.ui.componentes.TipoValor.SECUNDARIO) },
+                            fim = { if (p.restante > 0) NkValor(p.restante, cor = if (p.atrasada) RosaDespesa else null) else NkValor(p.valor, tipo = com.hkawzz.nkote.ui.componentes.TipoValor.SECUNDARIO) },
                             aoClicar = { aoAbrirParcela(p.obrigacao.id) },
                         )
                     }

@@ -158,7 +158,7 @@ private fun LinhaParcelaAPagar(p: com.hkawzz.nkote.dominio.ParcelaEmprestimo, no
         inicio = { NkIconeRedondo(iconeDoStatus(if (p.atrasada) StatusObrigacao.ATRASADA else p.situacao.status), if (p.atrasada) RosaDespesa else corDoStatus(p.situacao.status)) },
         fim = {
             Column(horizontalAlignment = Alignment.End) {
-                if (p.restante > 0) NkValor(p.restante) else NkValor(p.obrigacao.valorPrevisto, cor = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (p.restante > 0) NkValor(p.restante) else NkValor(p.valor, cor = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (p.atrasada) Text(StatusObrigacao.ATRASADA.rotulo, style = MaterialTheme.typography.labelMedium, color = RosaDespesa)
             }
         },
