@@ -486,7 +486,50 @@ class PagamentoCreditoServico(
 
     // ------------------------------------------------------------------ desfazer
 
-    /** Desfaz um pagamento de crédito inteiro, pela transferência que o fez. */
+    /** Juros que voltariam a ficar em aberto numa parcela que continua paga por outro pagamento. */
+    private class JurosQuePassam(val obrigacaoId: String, val ligacao: PagamentoEntidade?, val pagamento: MovimentacaoEntidade, val valor: Long)
+
+    /**
+     * v1.0.0 (ADR 0059): o que acontece com os juros quando o pagamento [t] sair. Os da parcela que
+     * continua paga por outro pagamento não somem: passam para ele. Fica com eles o último pagamento
+     * da própria parcela ou, sem nenhum, o último da fatura. Só entram os juros que ESTE desfazer
+     * soltaria: uma diferença que já existia antes não é mexida aqui.
+     */
+    private suspend fun jurosQuePassam(t: MovimentacaoEntidade, ligacoes: List<PagamentoEntidade>, contaCreditoId: String): List<JurosQuePassam> {
+        val antes = visao(contaCreditoId)
+        val saem = ligacoes.map { it.id }.toSet()
+        val geral = ajusteDao.validosTodos().filter { it.observacao == "geral:${t.id}" }.map { it.id }.toSet()
+        val (ajustesQueSaem, ajustes) = antes.ajustes.partition { it.pagamentoId in saem || it.id in geral }
+        val movsQueSaem = ajustesQueSaem.mapNotNull { it.movimentacaoId }.toSet() + t.id
+        val depois = antes.copy(
+            movimentacoes = antes.movimentacoes.filter { it.id !in movsQueSaem }, pagamentos = antes.pagamentos.filter { it.id !in saem },
+            ajustes = ajustes, pagamentosFatura = antes.pagamentosFatura.filter { it.movimentacaoId != t.id },
+        )
+        val hoje = relogio.hoje()
+        val jaSemLugar = antes.jurosSemLugar(contaCreditoId, hoje)
+        val validos = pagamentoDao.validosTodos().filter { it.movimentacaoId != t.id }
+        val resultado = mutableListOf<JurosQuePassam>()
+        for ((mes, porParcela) in depois.jurosSemLugar(contaCreditoId, hoje)) {
+            var falta = porParcela.values.sum() - (jaSemLugar[mes]?.values?.sum() ?: 0)
+            val daFatura = depois.fatura(contaCreditoId, mes, hoje)!!.parcelas.map { it.obrigacao.id }.toSet()
+            for ((obrigacaoId, juros) in porParcela) {
+                if (falta <= 0) break
+                val valor = minOf(falta, juros)
+                val ligacao = validos.filter { it.obrigacaoId == obrigacaoId }.maxByOrNull { it.criadoEm }
+                val outros = validos.filter { it.obrigacaoId in daFatura }.map { it.criadoEm to it.movimentacaoId } +
+                    faturaDao.validosDaConta(contaCreditoId).filter { it.movimentacaoId != t.id && it.mesReferencia == mes.toString() }.map { it.criadoEm to it.movimentacaoId }
+                val movId = ligacao?.movimentacaoId ?: outros.maxByOrNull { it.first }?.second ?: continue
+                resultado += JurosQuePassam(obrigacaoId, ligacao, movDao.buscar(movId)!!, valor)
+                falta -= valor
+            }
+        }
+        return resultado
+    }
+
+    /**
+     * Desfaz um pagamento de crédito inteiro, pela transferência que o fez. v1.0.0 (ADR 0059): em
+     * qualquer ordem, a conta continua fechando (Devido = restante das faturas − juros a pagar).
+     */
     suspend fun desfazer(transferenciaId: String): Resultado<Unit> = banco.transacaoConferida {
         val t = movDao.buscar(transferenciaId)?.takeIf { it.excluidoEm == null }
             ?: return@transacaoConferida Resultado.Falha("Pagamento não encontrado.")
@@ -497,6 +540,10 @@ class PagamentoCreditoServico(
         val gerais = faturaDao.daMovimentacao(t.id)
         val deTerceiros = gerais.isNotEmpty() || (ligacoes.isNotEmpty() && ligacoes.all { p -> obrigacaoDao.buscar(p.obrigacaoId)?.contaCreditoId != null })
         if (!deTerceiros) return@transacaoConferida Resultado.Falha("Esta movimentação não é um pagamento de cartão, crediário ou empréstimo.")
+        // Confere e calcula ANTES de gravar. Todas as ligações de uma transferência são da mesma conta.
+        val contaCreditoId = gerais.firstOrNull()?.contaCreditoId ?: obrigacaoDao.buscar(ligacoes.first().obrigacaoId)!!.contaCreditoId!!
+        val passam = jurosQuePassam(t, ligacoes, contaCreditoId)
+        if (passam.isNotEmpty() && categoriaDao.buscarPorCodigo(CategoriasDoSistema.ENCARGOS_FINANCEIROS) == null) return@transacaoConferida Resultado.Falha(SEM_ENCARGOS)
         val grupo = relogio.novoId()
         val agora = relogio.agora()
         suspend fun excluirMov(m: MovimentacaoEntidade) {
@@ -529,6 +576,10 @@ class PagamentoCreditoServico(
             auditor.registrar(grupo, Operacao.EXCLUSAO, Auditor.PAGAMENTO_FATURA, g.id, "Abatimento de ${Dinheiro.formatar(g.valorCentavos)} na fatura de ${g.mesReferencia} excluído", PagamentoFaturaEntidade.serializer(), g, d)
         }
         excluirMov(t)
+        for (j in passam) with(Contexto(grupo, agora, LocalDate.parse(j.pagamento.data), j.pagamento.hora)) {
+            jurosDoParcelamento(contaDao.buscar(contaCreditoId)!!, obrigacaoDao.buscar(j.obrigacaoId)!!, j.ligacao?.id, j.valor, if (j.ligacao == null) "geral:${j.pagamento.id}" else "")
+                ?.let { return@transacaoConferida it }
+        }
         Resultado.Sucesso(Unit)
     }
 }

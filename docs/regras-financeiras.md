@@ -238,6 +238,7 @@ Regras:
   - O desconto consome **primeiro os juros do parcelamento** de cada compra (6B.8); só o que passar vira um **AJUSTE positivo na conta do cartão**. Não é receita e entra em "Descontos obtidos".
 - **Pagar mais** em "Escolher compras" segue a mesma pergunta e a mesma divisão; cada parte vira encargo da compra.
 - **Juros e abatimentos gerais:** o restante de uma fatura nunca fica menor que os juros a pagar dela. Se um pagamento de compras escolhidas causar isso, os juros que não cabem viram despesa no mesmo pagamento.
+- **Desfazer em qualquer ordem** ✅ v1.0.0: a conta fecha depois de cada desfazer. Os juros de uma parcela que continua paga por **outro** pagamento não somem: passam para ele, na data dele, e saem quando ele for desfeito. Vale no cartão e no crediário. Ver [0059](decisoes/0059-desfazer-em-qualquer-ordem.md).
 
 > **Exemplo de desconto.** Parcela de R$ 100,00 (R$ 90,00 da compra + R$ 10,00 de juros).
 > - Paga R$ 94,00, desconto de R$ 6,00: transferência de R$ 94,00; despesa de juros de R$ 4,00; nenhum ajuste; devido −R$ 90,00; parcela quitada.
