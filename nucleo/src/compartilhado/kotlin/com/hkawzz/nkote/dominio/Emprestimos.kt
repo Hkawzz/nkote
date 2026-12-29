@@ -33,14 +33,17 @@ data class ParcelaEmprestimo(val situacao: SituacaoObrigacao, val diasDeAtraso: 
     val obrigacao get() = situacao.obrigacao
     val atrasada: Boolean get() = diasDeAtraso > 0
     val restante: Long get() = maxOf(0, situacao.restante)
+    /** O que a parcela vale agora: o previsto com os acréscimos e abatimentos (pago + restante). */
+    val valor: Long get() = obrigacao.valorPrevisto + situacao.acrescimos - situacao.abatimentos
 }
 
 data class SituacaoEmprestimo(
     val emprestimo: Emprestimo,
     val tipo: TipoEmprestimo,
     val parcelas: List<ParcelaEmprestimo>,
-    /** Σ valores previstos das parcelas (com as edições, que são acréscimos e abatimentos). */
+    /** Σ valor das parcelas agora (com os acréscimos e abatimentos): é sempre pago + restante. */
     val totalParcelas: Long,
+    /** Total das parcelas − valor original (nunca negativo: um desconto pode passar dos juros). */
     val jurosPrevistos: Long,
     /** Σ aplicado (pago ou recebido) nas parcelas. */
     val pagoOuRecebido: Long,
@@ -131,8 +134,9 @@ data class VisaoEmprestimos(
         val movs = movimentacoesDe(e)
         val efeito = movs.sumOf { Saldos.efeitoNaConta(it, e.contaId) }
         val saldo = if (tipo == TipoEmprestimo.RECEBIDO) -efeito else efeito
-        val total = parcelas.sumOf { it.obrigacao.valorPrevisto }
-        val principalInicial = if (e.anteriorAoApp) total - (e.jurosInformados ?: 0) else e.valorOriginal
+        val total = parcelas.sumOf { it.valor }
+        // O principal de um empréstimo anterior ao app vem do cadastro: as mudanças de depois não contam.
+        val principalInicial = if (e.anteriorAoApp) parcelas.sumOf { it.obrigacao.valorPrevisto } - (e.jurosInformados ?: 0) else e.valorOriginal
         val idsParcelas = parcelas.map { it.obrigacao.id }.toSet()
         val jurosRecebidos = if (tipo == TipoEmprestimo.CONCEDIDO) {
             ajustes.filter { it.obrigacaoId in idsParcelas && it.movimentacaoId != null }
@@ -144,7 +148,7 @@ data class VisaoEmprestimos(
             tipo = tipo,
             parcelas = parcelas,
             totalParcelas = total,
-            jurosPrevistos = if (e.anteriorAoApp && tipo == TipoEmprestimo.RECEBIDO) 0 else total - principalInicial,
+            jurosPrevistos = if (e.anteriorAoApp && tipo == TipoEmprestimo.RECEBIDO) 0 else maxOf(0, total - principalInicial),
             pagoOuRecebido = parcelas.sumOf { it.situacao.pago },
             restante = restante,
             saldoNaConta = saldo,

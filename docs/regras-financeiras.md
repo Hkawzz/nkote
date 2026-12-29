@@ -429,6 +429,7 @@ Uma parcela com vencimento antes de hoje e restante > 0 fica **Atrasada**: "venc
 - A mudança de valor é um **acréscimo ou abatimento** na parcela (o previsto não muda), datado no dia da edição:
   - **Recebido (J1):** se aumentou, uma despesa de encargo nesse dia; se diminuiu, um ajuste de redução na conta do empréstimo ("Descontos obtidos"). O mês da contratação nunca é reescrito.
   - **Concedido (K2):** só mudam os juros não reconhecidos (a proporção é recalculada para os próximos recebimentos). Os juros já reconhecidos não mudam. A edição não pode deixar o total abaixo do principal a receber.
+- **O que a tela mostra (v1.0.0):** o valor de uma parcela é o previsto + acréscimos − abatimentos, e o "Total das parcelas" é a soma desses valores. Assim, **total = pago + restante**, sempre. Os "Juros previstos" (total − valor original) acompanham, sem ficar negativos. É só exibição: o previsto e os lançamentos não mudam.
 - Valor original e data da contratação: só enquanto nada foi pago ou recebido (excluir e cadastrar de novo).
 
 ### 6E.9 Desfazer e excluir

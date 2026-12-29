@@ -53,6 +53,44 @@ class EmprestimosTest {
         assertEquals(10_000L, Analises.totais(movs, Periodo(YearMonth.of(2026, 12), YearMonth.of(2027, 12))).despesas)
     }
 
+    // v1.0.0: o total conta os acréscimos e abatimentos, senão "Falta pagar" passa do "Total".
+    @Test
+    fun `total das parcelas conta acrescimos abatimentos e o que ja foi pago`() {
+        val ps = parcelas("er", "ban", 3, 40_000)
+        val edicoes = listOf(
+            AjusteObrigacao("a1", ps[1].id, null, NaturezaAjuste.OUTRO_ACRESCIMO, 3_000, "e1"),
+            AjusteObrigacao("a2", ps[2].id, null, NaturezaAjuste.OUTRO_ABATIMENTO, 1_000, "e2"),
+        )
+        val movs = movsRecebido.take(1) + listOf(
+            Movimentacao("tj", TipoMovimentacao.DESPESA, d, 20_000, "ban"),
+            Movimentacao("e1", TipoMovimentacao.DESPESA, d, 3_000, "ban"),
+            Movimentacao("e2", TipoMovimentacao.AJUSTE, d, 1_000, "ban"),
+        )
+        val antes = VisaoEmprestimos(contas, movs, listOf(recebido), ps, emptyList(), edicoes).situacao("er", d)!!
+        assertEquals(122_000L, antes.restante)
+        assertEquals(122_000L, antes.totalParcelas)
+        assertEquals(22_000L, antes.jurosPrevistos)
+        assertEquals(listOf(40_000L, 43_000L, 39_000L), antes.parcelas.map { it.valor })
+        assertTrue(antes.invarianteFecha)
+
+        val pago = VisaoEmprestimos(
+            contas, movs + Movimentacao("p", TipoMovimentacao.TRANSFERENCIA, d, 43_000, "pix", contaDestinoId = "ban"),
+            listOf(recebido), ps, listOf(Pagamento("l", ps[1].id, "p", 43_000)), edicoes,
+        ).situacao("er", d)!!
+        assertEquals(122_000L, pago.totalParcelas)
+        assertEquals(pago.totalParcelas, pago.pagoOuRecebido + pago.restante)
+        assertTrue(pago.invarianteFecha)
+    }
+
+    @Test
+    fun `desconto maior que os juros nao deixa juros previstos negativos`() {
+        val ps = parcelas("er", "ban", 1, 110_000)
+        val s = VisaoEmprestimos(contas, movsRecebido, listOf(recebido), ps, emptyList(),
+            listOf(AjusteObrigacao("a", ps[0].id, null, NaturezaAjuste.DESCONTO, 30_000, null))).situacao("er", d)!!
+        assertEquals(80_000L, s.totalParcelas)
+        assertEquals(0L, s.jurosPrevistos)
+    }
+
     // ------------------------------------------------------------ concedido (K2)
 
     private val concedido = Emprestimo("ec", "ton", "Para o Tonho", null, 100_000, d, "pix", false, null, "cc", null)

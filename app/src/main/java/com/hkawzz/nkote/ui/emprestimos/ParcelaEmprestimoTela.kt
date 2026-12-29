@@ -149,7 +149,7 @@ fun ParcelaEmprestimoTela(obrigacaoId: String, aoVoltar: () -> Unit) {
                     }
                     Row {
                         NkValorRotulado(if (recebido) "Falta pagar" else "Falta receber", p.restante, Modifier.weight(1f), corValor = if (p.atrasada) RosaDespesa else null)
-                        NkValorRotulado("Valor da parcela", o.valorPrevisto, Modifier.weight(1f))
+                        NkValorRotulado("Valor da parcela", p.valor, Modifier.weight(1f))
                     }
                 }
             }
