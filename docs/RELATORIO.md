@@ -50,6 +50,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 - **Preparar** chamava de vencida uma conta que ainda ia vencer, e "levar" a conta a punha em "Deste mês" (PR #112).
 - **Testes intermitentes** anotados na v0.13.0 (banco fechado durante a leitura): corrigidos no próprio teste e no `AppContainer`.
 - **Pastas:** o projeto saiu de Documentos para `D:\NKote`. O script do APK pessoal ganhou os caminhos novos e passou a parar se o git não for para a tag certa (antes, ele seguiria com o código errado).
+- **APK pessoal falhou na primeira compilação:** as pastas `build` tinham vindo junto na mudança e guardavam caminhos antigos, de Documentos. O dono apagou `nk-pay\build`, `nk-pay\app\build` e `nk-pay\nucleo\build`, rodou o script de novo e deu certo. Essas pastas só têm o que o Gradle gera, então podem ser apagadas sem perder nada: ele as refaz na próxima compilação. **Regra:** depois de mudar o projeto de pasta, apagar as `build` antes de compilar. O teste feito antes não pegou o erro porque compilava numa cópia limpa, em outra pasta.
 
 **Fica para a 1.1:** procurar versão nova pelo próprio PC.
 
