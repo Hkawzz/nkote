@@ -61,3 +61,4 @@ Cada arquivo registra **uma** decisão: o contexto (o problema), a decisão toma
 | [0055](0055-boas-vindas-e-novidades.md) | Boas-vindas e "Novidades da versão" | Aceita |
 | [0056](0056-campo-de-valor-no-nucleo.md) | Campo de valor "igual aos bancos", com a regra no `:nucleo` (v1.0.0 · PC 1.0.0) | Aceita |
 | [0057](0057-paridade-celular-pc.md) | Paridade celular × PC | Aceita |
+| [0058](0058-pagamento-no-cartao.md) | Pagamento no cartão: compras de várias faturas e valor diferente do esperado (v1.0.0) | Aceita |
