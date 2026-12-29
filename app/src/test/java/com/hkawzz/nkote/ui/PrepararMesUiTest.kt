@@ -127,12 +127,12 @@ class PrepararMesUiTest {
         regra.onAllNodesWithText("A pagar").onFirst().performClick()
         esperar("Dezembro de 2026")
         repeat(2) { regra.onNodeWithContentDescription("Próximo mês").performClick(); regra.waitForIdle() }
-        esperar("Vencem antes de fevereiro")
+        esperar("De meses anteriores, a vencer")
         foto("v10-a-pagar-fevereiro")
         assertEquals(1, regra.onAllNodes(hasText("Seguro de janeiro")).fetchSemanticsNodes().size)
         esperar("10/01/2027 · vence em 40 dias · janeiro de 2027")
         val y = { t: String -> regra.onAllNodes(hasText(t)).fetchSemanticsNodes().first().boundsInRoot.top }
-        val ordem = listOf("Atrasadas", "Conserto", "Vencem antes de fevereiro", "Seguro de janeiro", "Sem vencimento, de meses anteriores", "Presente", "Deste mês", "Matrícula").map(y)
+        val ordem = listOf("Atrasadas", "Conserto", "De meses anteriores, a vencer", "Seguro de janeiro", "Sem vencimento, de meses anteriores", "Presente", "Deste mês", "Matrícula").map(y)
         assertEquals(ordem.sorted(), ordem)
         assertEquals(1, runBlocking { banco.backupDao().pendenciasLevadas() }.size)
     }

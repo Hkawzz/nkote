@@ -6,6 +6,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 | Versão | Data | Em uma frase | Release |
 |---|---|---|---|
+| v1.0.0 | 29/12/2026 | PC com as mesmas funções do celular, pagamento no cartão com várias faturas e pergunta da diferença, A pagar mais clara, Desfazer em qualquer ordem (PC 1.0.0) | [link](https://github.com/Hkawzz/nkote/releases/tag/v1.0.0) |
 | v0.13.0 | 18/12/2026 | Tudo para a v1.0: PC independente, sincronização em qualquer ordem, simulação, Desfazer, conferência do backup, Rascunhos no celular, padrão de movimento, boas-vindas e Novidades, versão do GitHub com atualizador (PC 0.5.0) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.13.0) |
 | v0.12.0 | 17/12/2026 | Banco 12: hora nas movimentações; "Falta pagar" nos cartões; pagar uma conta pela notificação e histórico do sino (pessoal); versão pessoal assinada com a chave oficial (PC 0.4.0) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.12.0) |
 | v0.11.3 | 14/12/2026 | O celular pede ao Drive a lista nova antes de ler e avisa quando faltam arquivos do PC (inclui a 0.11.2; PC 0.2.4) | [link](https://github.com/Hkawzz/nkote/releases/tag/v0.11.3) |
@@ -26,6 +27,33 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 | v0.1.1 | 22/11/2026 | Valor estilo app de banco, transições e saldo por conta na Início | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.1) |
 | v0.1.0 | 22/11/2026 | Primeira versão de uso real: contas, categorias, movimentações, Início e auditoria | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.1.0) |
 | v0.0.1 | 21/11/2026 | Esqueleto instalável para validar o caminho até o celular | [link](https://github.com/Hkawzz/nk-pay/releases/tag/v0.0.1) |
+
+---
+
+## v1.0.0 - O celular e o PC com as mesmas funções
+
+**De onde veio:** o briefing da v1.0.0 (12 itens) e um pedido final sobre a tela A pagar, feito antes de publicar. O celular v1.0.0 e o PC 1.0.0 saem juntos. O banco **não muda** (continua 12).
+
+**O que entrou no celular:**
+- **Pagamento no cartão** (PR #105, ADR 0058): "Escolher compras" aceita compras de várias faturas num pagamento só. Se o valor for diferente do esperado, o app pergunta o motivo e divide a diferença por compra.
+- **Resumo da simulação** (PR #110): mostra o que foi feito e o "Falta pagar" dos cartões mexidos.
+- **Busca ao voltar para a tela** (PR #111, ADR 0061), só na versão pessoal.
+- **A pagar** (PR #112, regra 7.6 e ADR 0026 revistas): um botão só, "Preparar [mês]"; seções pela situação real; no Preparar, o que falta de antes é só conferência, e a revisão bate com o "Falta pagar".
+- **Textos** desta última rodada: "De meses anteriores, a vencer", a linha das atrasadas inteira e "Parcelas de [mês]" no crediário.
+
+**O que entrou no PC** (repositório privado): empréstimos, pessoas, cartões, crediários, caixinhas, A pagar, ajuste de saldo, simulação, campo de valor e animações como no celular. A regra é a paridade (ADR 0057): toda função entra nos dois na mesma versão, pelo mesmo serviço do `:nucleo`.
+
+**O que deu errado e como foi resolvido:**
+- **Desfazer fora de ordem** (PRs #106 e #107, ADR 0059): desfazer um pagamento antigo com outros mais novos deixava juros sem lugar, e a conta não fechava. Agora os juros são redistribuídos, e um teste sorteia ordens para conferir.
+- **Total do empréstimo** ignorava acréscimos e abatimentos de parcelas alteradas. Só o texto do total estava errado; os saldos, não.
+- **Número no rascunho** entrava fora da parte visível da folha (PR #109, ADR 0060).
+- **Preparar** chamava de vencida uma conta que ainda ia vencer, e "levar" a conta a punha em "Deste mês" (PR #112).
+- **Testes intermitentes** anotados na v0.13.0 (banco fechado durante a leitura): corrigidos no próprio teste e no `AppContainer`.
+- **Pastas:** o projeto saiu de Documentos para `D:\NKote`. O script do APK pessoal ganhou os caminhos novos e passou a parar se o git não for para a tag certa (antes, ele seguiria com o código errado).
+
+**Fica para a 1.1:** procurar versão nova pelo próprio PC.
+
+**Testes:** os testes de regra financeira que já existiam não mudaram. Novos: `PagamentoNoCartaoTest`, `DesfazerForaDeOrdemTest`, `ResumoDaSimulacaoTest`, `LugarParaInserirTest`, `BuscarAoVoltarTest`, `SecoesDeAPagarTest`, entre outros.
 
 ---
 
@@ -222,7 +250,7 @@ Para os detalhes técnicos de cada decisão, veja [`docs/decisoes/`](decisoes/).
 
 **Por quê:** um amigo baixou o APK do GitHub e o Play Protect bloqueou ("pode pedir acesso a dados sensíveis"). O APK publicado era o `pessoal`, com leitura de notificações; isso nunca devia ter ido para o GitHub.
 
-**O que mudou:** a Release passa a anexar o APK `play` (`NKote-vX.Y.Z.apk`) e o AAB `play`; o `pessoal` não é mais montado nem publicado e vive só em `Documents\nkote-apk-pessoal` no PC do dono. A cópia para o PC já era só do `pessoal`; só um texto da ajuda do backup que citava "computador" foi neutralizado. Conferência nova `verificarClassesPlay` no CI. Decisão: [ADR 0041](decisoes/0041-tres-versoes-do-apk.md). Releases v0.9.0 e v0.10.0: APK pessoal removido (ver relato).
+**O que mudou:** a Release passa a anexar o APK `play` (`NKote-vX.Y.Z.apk`) e o AAB `play`; o `pessoal` não é mais montado nem publicado e vive só em `D:\NKote\nkote-apk-pessoal` no PC do dono. A cópia para o PC já era só do `pessoal`; só um texto da ajuda do backup que citava "computador" foi neutralizado. Conferência nova `verificarClassesPlay` no CI. Decisão: [ADR 0041](decisoes/0041-tres-versoes-do-apk.md). Releases v0.9.0 e v0.10.0: APK pessoal removido (ver relato).
 
 ---
 

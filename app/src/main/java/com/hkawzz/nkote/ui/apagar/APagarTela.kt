@@ -172,6 +172,7 @@ private fun LinhaAtrasada(i: ItemAPagar, hoje: LocalDate, credor: String?, aoCli
         titulo = i.nome,
         subtitulo = listOfNotNull(i.vencimento?.let { Formatos.data(it) }, Formatos.venceuHa(i.vencimento, hoje), fim).joinToString(" · "),
         corSubtitulo = RosaDespesa,
+        linhas = 3, // v1.0.0: a data, o atraso e o tipo aparecem inteiros
         inicio = { NkIconeRedondo(iconeDoStatus(StatusObrigacao.ATRASADA), RosaDespesa) },
         fim = {
             Column(horizontalAlignment = Alignment.End) {
@@ -313,7 +314,7 @@ fun APagarTela(
 
             // v1.0.0 (regra 7.6): contas de meses anteriores que ainda não venceram, com o mês delas.
             for ((titulo, contas) in listOf(
-                "Vencem antes de ${Formatos.mes(vm.mes).substringBefore(" ").lowercase()}" to lista.deAntesAVencer,
+                "De meses anteriores, a vencer" to lista.deAntesAVencer,
                 "Sem vencimento, de meses anteriores" to lista.deAntesSemVencimento,
             )) if (contas.isNotEmpty()) {
                 item { NkCabecalhoSecao(titulo) }

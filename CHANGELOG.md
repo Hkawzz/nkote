@@ -4,14 +4,31 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
-## [1.0.0] - em preparação
+## [1.0.0] - 2026-12-29
+
+> **Antes de atualizar, faça um backup** (Mais → Backup → Fazer backup agora) e guarde o arquivo fora do celular.
+> O banco de dados **não muda** (continua na versão 12). Instala por cima do NKote (mesma assinatura).
+> Só na versão pessoal: quem usa o NKote para PC, atualize o celular e o PC (1.0.0) no mesmo dia.
+
+### Novo
+- **Cartões:** "Escolher compras" paga, num pagamento só, compras de uma ou de várias faturas em aberto.
+- **Cartões:** se você pagar um valor diferente do esperado, o app pergunta "O que é essa diferença?" (parcial, desconto, juros, multa…) e mostra quanto foi de cada compra, que você pode corrigir.
+- **Simular:** ao encerrar, o resumo mostra também o que você fez, com valor e data, e o "Falta pagar" dos cartões mexidos.
 
 ### Mudou
 - **A pagar mais clara:**
   - Um botão só, "Preparar [mês]". "Lançar contas fixas" saiu: no Preparar você já escolhe quais entram e o valor.
-  - "Vencem antes de [mês]" mostra, em amarelo, as contas de meses anteriores que ainda não venceram, com o mês delas e "vence em X dias". As sem vencimento têm uma seção própria, e "Deste mês" só tem contas do próprio mês.
+  - "De meses anteriores, a vencer" mostra, em amarelo, as contas de meses anteriores que ainda não venceram, com o mês delas e "vence em X dias". As sem vencimento têm uma seção própria, e "Deste mês" só tem contas do próprio mês.
   - No Preparar, "O que falta pagar de antes" é só conferência: não há mais nada para "levar". As que você já tinha levado aparecem na seção certa, uma vez só.
   - A revisão separa contas do mês, parcelas e o que falta de antes, e o total é o mesmo "Falta pagar" da tela.
+
+- **Crediário:** a lista mostra "Parcelas de [mês]", e não "Fatura de [mês]".
+- Só na versão pessoal: o celular busca o que o PC lançou assim que o app abre ou volta para a tela, e o selo mostra "Buscando…" enquanto espera o Google Drive.
+
+### Corrigido
+- **Desfazer pagamentos em qualquer ordem:** desfazer um pagamento antigo do cartão ou do crediário, com outros mais novos, não deixa mais juros no lugar errado. A conta sempre fecha.
+- **Rascunhos:** o número inserido aparece onde a tela está, inteiro.
+- **Empréstimos** com parcelas alteradas: o total agora conta os acréscimos e os abatimentos ("Pago R$ 0,00 de R$ 930,00", e não de R$ 900,00).
 
 ## [0.13.0] - 2026-12-18
 
