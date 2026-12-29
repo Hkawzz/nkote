@@ -274,9 +274,9 @@ fun ordemDasFaturas(faturas: List<Fatura>): Pair<List<Fatura>, List<Fatura>> =
     faturas.filter { it.emAberto }.sortedWith(compareBy<Fatura>({ it.vencimento ?: it.mes.atEndOfMonth() }, { it.mes })) to
         faturas.filter { !it.emAberto }.sortedWith(compareByDescending<Fatura>({ it.mes }))
 
-/** Uma linha de fatura (ou de mês do crediário). */
+/** Uma linha de fatura; no crediário ([ehCartao] falso), "Parcelas de <mês>". */
 @Composable
-fun LinhaFatura(f: Fatura, aoClicar: (() -> Unit)?) {
+fun LinhaFatura(f: Fatura, ehCartao: Boolean, aoClicar: (() -> Unit)?) {
     val rotulo = when (f.status) {
         StatusObrigacao.QUITADA -> "Paga"
         // v0.9 (item 4): "venceu há X dias".
@@ -286,7 +286,7 @@ fun LinhaFatura(f: Fatura, aoClicar: (() -> Unit)?) {
         StatusObrigacao.PENDENTE -> "Vence ${f.vencimento?.let { Formatos.data(it) }}"
     }
     NkListItem(
-        titulo = "Fatura de " + Formatos.mes(f.mes).lowercase(),
+        titulo = (if (ehCartao) "Fatura de " else "Parcelas de ") + Formatos.mes(f.mes).lowercase(),
         subtitulo = rotulo,
         corSubtitulo = corDoStatus(f.status),
         fim = { if (f.restante > 0) NkValor(f.restante) else NkValor(f.total, tipo = com.hkawzz.nkote.ui.componentes.TipoValor.SECUNDARIO) },
@@ -368,10 +368,10 @@ fun ContaCreditoTela(
             item {
                 NkCard {
                     if (faturas.isEmpty()) NkTextoAjuda("Nenhuma compra ainda.")
-                    if (faturas.isNotEmpty() && abertas.isEmpty()) NkTextoAjuda("Nenhuma fatura em aberto.")
+                    if (faturas.isNotEmpty() && abertas.isEmpty()) NkTextoAjuda(if (conta.natureza == Natureza.CARTAO) "Nenhuma fatura em aberto." else "Nenhuma parcela em aberto.")
                     abertas.forEachIndexed { i, f ->
                         if (i > 0) NkDivisor()
-                        LinhaFatura(f, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
+                        LinhaFatura(f, conta.natureza == Natureza.CARTAO, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
                     }
                 }
             }
@@ -390,7 +390,7 @@ fun ContaCreditoTela(
                     NkCard {
                         pagas.forEachIndexed { i, f ->
                             if (i > 0) NkDivisor()
-                            LinhaFatura(f, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
+                            LinhaFatura(f, conta.natureza == Natureza.CARTAO, aoAbrirFatura?.let { abrir -> { abrir(f.mes) } })
                         }
                     }
                 }

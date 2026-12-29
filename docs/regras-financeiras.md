@@ -664,7 +664,7 @@ Rodar o assistente de novo para o mesmo mês **não duplica nada** (contas fixas
 
 **Seções de A pagar** (v1.0.0, iguais no celular e no PC), nesta ordem. Cada conta em aberto aparece em **uma só**:
 - **Atrasadas:** o que já venceu, de qualquer mês até o visto, em vermelho, com "venceu há X dias".
-- **Vencem antes de [mês]:** de meses anteriores ao visto e ainda não vencidas, com o mês delas e "vence em X dias", em amarelo.
+- **De meses anteriores, a vencer:** de meses anteriores ao visto e ainda não vencidas, com o mês delas e "vence em X dias", em amarelo.
 - **Sem vencimento, de meses anteriores**, se houver.
 - **As do mês visto.** "Deste mês" só tem contas do próprio mês.
 
@@ -672,7 +672,7 @@ O status é sempre calculado pela data de **hoje**, não pelo mês visto. No dia
 
 As contas marcadas como **levadas** (v0.6 a v0.13) seguem a mesma divisão, pela situação real. As marcações continuam guardadas, mas o app não cria novas.
 
-> Exemplo: hoje é 28/12/2026 e o mês visto é fevereiro. Um conserto que venceu em 15/11 está em "Atrasadas" ("venceu há 43 dias"). O seguro de janeiro, que vence em 10/01, está em "Vencem antes de fevereiro" ("vence em 13 dias").
+> Exemplo: hoje é 28/12/2026 e o mês visto é fevereiro. Um conserto que venceu em 15/11 está em "Atrasadas" ("venceu há 43 dias"). O seguro de janeiro, que vence em 10/01, está em "De meses anteriores, a vencer" ("vence em 13 dias").
 
 - O vencimento pode ficar vazio.
 

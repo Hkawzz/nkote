@@ -50,7 +50,7 @@ data class ListaAPagar(
 
     /** Contas do próprio mês que ainda não venceram (ou não têm vencimento). */
     val doMes: List<ItemAPagar> get() = aVencer.filter { it.referencia == null }
-    /** "Vencem antes de <mês>": de meses anteriores ao visto, com vencimento que ainda não chegou. */
+    /** "De meses anteriores, a vencer": de meses anteriores ao visto, com vencimento que ainda não chegou. */
     val deAntesAVencer: List<ItemAPagar> get() = aVencer.filter { it.referencia != null && it.vencimento != null }
     /** "Sem vencimento, de meses anteriores". */
     val deAntesSemVencimento: List<ItemAPagar> get() = aVencer.filter { it.referencia != null && it.vencimento == null }

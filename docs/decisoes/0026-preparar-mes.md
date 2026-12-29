@@ -17,9 +17,9 @@
 - **Ninguém leva mais nada.** O que falta de antes já aparece sozinho, em seções pela situação real: atrasadas, vencem antes do mês e sem vencimento. O passo 3 só confere.
 - **As marcações antigas ficam.** `pendencia_levada` não é apagada nem alterada (o banco continua na versão 12, e backups antigos restauram igual). Ela só deixou de mudar a seção da conta.
 - **Uma lista só no `:nucleo`** (`montarAPagar`, `faltaDeAntes` e `revisao`), usada pela tela A pagar e pelo Preparar, no celular e no PC. Por isso o total da revisão é sempre o "Falta pagar".
-- **O mês da conta decide a seção, e a data de hoje decide se atrasou.** Uma conta de janeiro com vencimento em fevereiro fica em "Vencem antes de fevereiro", com a data dela à vista.
+- **O mês da conta decide a seção, e a data de hoje decide se atrasou.** Uma conta de janeiro com vencimento em fevereiro fica em "De meses anteriores, a vencer", com a data dela à vista. O título não cita o mês visto justamente porque a conta pode vencer nele.
 
 **Consequências.**
-- Faturas e parcelas de meses anteriores ainda não vencidas também vão para "Vencem antes de [mês]", com o mês delas.
+- Faturas e parcelas de meses anteriores ainda não vencidas também vão para "De meses anteriores, a vencer", com o mês delas.
 - Uma conta levada e depois paga aparece como paga só no mês dela.
 - `PrepararMesServico` ainda aceita pendências, para os testes e backups antigos; as telas mandam a lista vazia.
