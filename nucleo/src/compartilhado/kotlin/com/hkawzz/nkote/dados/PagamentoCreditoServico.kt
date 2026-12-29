@@ -5,8 +5,12 @@ import com.hkawzz.nkote.dominio.ClassificacaoDiferenca
 import com.hkawzz.nkote.dominio.Dinheiro
 import com.hkawzz.nkote.dominio.Natureza
 import com.hkawzz.nkote.dominio.NaturezaAjuste
-import com.hkawzz.nkote.dominio.ParteDoPagamento
+import com.hkawzz.nkote.dominio.PagamentoDeCompras
 import com.hkawzz.nkote.dominio.Pagamentos
+import com.hkawzz.nkote.dominio.ParteDoPagamento
+import com.hkawzz.nkote.dominio.PlanoDasCompras
+import com.hkawzz.nkote.dominio.PlanoDePagamento
+import com.hkawzz.nkote.dominio.ResultadoDasCompras
 import com.hkawzz.nkote.dominio.ResultadoPlano
 import com.hkawzz.nkote.dominio.TipoMovimentacao
 import com.hkawzz.nkote.dominio.VisaoCredito
@@ -18,7 +22,8 @@ import java.time.YearMonth
  * fixas, que não muda. Aqui, pagar é sempre uma TRANSFERÊNCIA (conta própria → conta de
  * crédito), nunca uma despesa: a despesa já foi contada no mês da compra.
  *
- * - Desconto (crediário): AJUSTE positivo na conta de crédito + abatimento na parcela.
+ * - Desconto: consome primeiro os juros do parcelamento; o que passar vira AJUSTE positivo na
+ *   conta de crédito. Abatimento na parcela. v1.0.0 (ADR 0058): vale também no cartão.
  * - Pagou a mais (8.1-a): DESPESA de encargo na conta de crédito, em "Encargos
  *   financeiros", + acréscimo na parcela. Só com a classificação da pessoa.
  * - Desfazer: exclui (logicamente) a transferência e tudo o que ela criou.
@@ -118,6 +123,35 @@ class PagamentoCreditoServico(
 
     private fun jurosDoValor(aplicado: Long, restante: Long, jurosPendentes: Long): Long = VisaoCredito.jurosDoPagamento(aplicado, restante, jurosPendentes)
 
+    /**
+     * Grava [plano] numa parcela já paga pela transferência [transferenciaId]: a ligação, o encargo,
+     * os [juros] do parcelamento que viram despesa e o desconto. Um lugar só para o crediário, os
+     * empréstimos recebidos e as compras do cartão (v1.0.0, ADR 0058).
+     */
+    private suspend fun Contexto.aplicarPlano(
+        credito: ContaEntidade, o: ObrigacaoEntidade, transferenciaId: String, plano: PlanoDePagamento, juros: Long, jurosPendentes: Long,
+    ): Resultado.Falha? {
+        val descontoNosJuros = minOf(plano.abatimento, jurosPendentes)
+        val p = ligar(o, transferenciaId, plano.totalPago)
+        if (plano.encargo > 0) encargo(credito, o, p.id, plano.classificacao!!, plano.encargo)?.let { return it }
+        jurosDoParcelamento(credito, o, p.id, juros)?.let { return it }
+        if (plano.abatimento > 0) {
+            val natureza = plano.classificacao!!.natureza!!
+            // Só a parte do desconto que passa dos juros mexe no devido (os juros não estão nele).
+            val noDevido = plano.abatimento - descontoNosJuros
+            val d = if (noDevido > 0) mov(TipoMovimentacao.AJUSTE, noDevido, credito.id, null, null, "${natureza.rotulo}: ${o.descricao}",
+                "Ajuste de ${Dinheiro.formatarComSinal(noDevido)} no ${credito.nome} (${natureza.rotulo.lowercase()})") else null
+            if (d != null && descontoNosJuros == 0L) ajustar(o, p.id, natureza, plano.abatimento, d.id)
+            else {
+                val a = ObrigacaoAjusteEntidade(relogio.novoId(), o.id, p.id, natureza.name, plano.abatimento, d?.id, "juros:$descontoNosJuros", agora, agora, null)
+                ajusteDao.inserir(a)
+                auditor.registrar(grupo, Operacao.CRIACAO, Auditor.AJUSTE_OBRIGACAO, a.id,
+                    "${natureza.rotulo} de ${Dinheiro.formatar(plano.abatimento)} em “${o.descricao}” (${Dinheiro.formatar(descontoNosJuros)} nos juros)", ObrigacaoAjusteEntidade.serializer(), null, a)
+            }
+        }
+        return null
+    }
+
     // ------------------------------------------------------------------ parcela (crediário)
 
     /** Paga UMA parcela (crediário), com as perguntas da v0.3 (parcial, desconto, encargos). */
@@ -141,7 +175,6 @@ class PagamentoCreditoServico(
         }
         // Confere ANTES de gravar qualquer coisa (uma falha no meio não pode deixar meio pagamento).
         // v0.6 (6B.8): o desconto consome primeiro os juros pendentes; o resto dos juros vira despesa.
-        val descontoNosJuros = minOf(plano.abatimento, jurosPendentes)
         val juros = VisaoCredito.jurosDoPagamento(plano.totalPago - plano.encargo, restante, jurosPendentes, plano.abatimento)
         if ((plano.encargo > 0 || juros > 0) && categoriaDao.buscarPorCodigo(CategoriasDoSistema.ENCARGOS_FINANCEIROS) == null) {
             return@transacaoConferida Resultado.Falha(SEM_ENCARGOS)
@@ -150,23 +183,7 @@ class PagamentoCreditoServico(
         with(c) {
             val t = mov(TipoMovimentacao.TRANSFERENCIA, plano.totalPago, origem.id, credito.id, null, "Pagamento: ${o.descricao}",
                 "Transferência de ${Dinheiro.formatar(plano.totalPago)} ${origem.nome} → ${credito.nome} (pagamento de “${o.descricao}”)")
-            val p = ligar(o, t.id, plano.totalPago)
-            if (plano.encargo > 0) encargo(credito, o, p.id, plano.classificacao!!, plano.encargo)?.let { return@transacaoConferida it }
-            jurosDoParcelamento(credito, o, p.id, juros)?.let { return@transacaoConferida it }
-            if (plano.abatimento > 0) {
-                val natureza = plano.classificacao!!.natureza!!
-                // Só a parte do desconto que passa dos juros mexe no devido (os juros não estão nele).
-                val noDevido = plano.abatimento - descontoNosJuros
-                val d = if (noDevido > 0) mov(TipoMovimentacao.AJUSTE, noDevido, credito.id, null, null, "${natureza.rotulo}: ${o.descricao}",
-                    "Ajuste de ${Dinheiro.formatarComSinal(noDevido)} no ${credito.nome} (${natureza.rotulo.lowercase()})") else null
-                if (d != null && descontoNosJuros == 0L) ajustar(o, p.id, natureza, plano.abatimento, d.id)
-                else {
-                    val a = ObrigacaoAjusteEntidade(relogio.novoId(), o.id, p.id, natureza.name, plano.abatimento, d?.id, "juros:$descontoNosJuros", agora, agora, null)
-                    ajusteDao.inserir(a)
-                    auditor.registrar(grupo, Operacao.CRIACAO, Auditor.AJUSTE_OBRIGACAO, a.id,
-                        "${natureza.rotulo} de ${Dinheiro.formatar(plano.abatimento)} em “${o.descricao}” (${Dinheiro.formatar(descontoNosJuros)} nos juros)", ObrigacaoAjusteEntidade.serializer(), null, a)
-                }
-            }
+            aplicarPlano(credito, o, t.id, plano, juros, jurosPendentes)?.let { return@transacaoConferida it }
             Resultado.Sucesso(t.id)
         }
     }
@@ -177,6 +194,10 @@ class PagamentoCreditoServico(
      * Paga [valor] no cartão: cobre as faturas em aberto até [ateMes], da mais antiga para
      * a mais nova (8.5). Fatura coberta inteira → ligações com as parcelas; coberta em parte
      * → abatimento geral. O que passar do total em aberto precisa de [classificacao] (encargo).
+     *
+     * v1.0.0 (ADR 0058): valor menor com [classificacao] de desconto ou outro abatimento QUITA essas
+     * faturas. Menor sem classificação, ou com "parcial", continua sendo abatimento geral: quem
+     * obriga a responder é a tela.
      */
     suspend fun pagarFatura(
         contaCreditoId: String, ateMes: YearMonth, contaOrigemId: String, data: LocalDate, valor: Long, classificacao: ClassificacaoDiferenca?, hora: Int? = null,
@@ -186,6 +207,14 @@ class PagamentoCreditoServico(
             ?: return@transacaoConferida Resultado.Falha("Cartão não encontrado.")
         val origem = contaOrigemValida(contaOrigemId) ?: return@transacaoConferida Resultado.Falha("Escolha a conta de onde sai o dinheiro.")
         val vc = visao(credito.id)
+        if (classificacao?.pagouMenos == true && classificacao != ClassificacaoDiferenca.PARCIAL && valor < PagamentoDeCompras.totalAte(vc, credito.id, ateMes, relogio.hoje())) {
+            val compras = PagamentoDeCompras.dasFaturasAte(vc, credito.id, ateMes, relogio.hoje())
+            return@transacaoConferida when (val r = PagamentoDeCompras.planejar(compras, valor, classificacao)) {
+                is ResultadoDasCompras.Pronto -> gravarCompras(vc, credito, origem, data, hora, r.plano, "pagamento de fatura")
+                is ResultadoDasCompras.PrecisaClassificar -> Resultado.Falha("Diga o que é a diferença de ${Dinheiro.formatar(r.diferenca)}.")
+                is ResultadoDasCompras.Invalido -> Resultado.Falha(r.mensagem)
+            }
+        }
         val dist = vc.distribuir(credito.id, valor, ateMes, relogio.hoje())
         // v0.6 (6B.8): os juros que cada parte resolve. Fatura inteira: todos os pendentes dela,
         // parcela a parcela; abatimento geral: proporcionais ao restante da fatura.
@@ -242,34 +271,61 @@ class PagamentoCreditoServico(
         }
     }
 
-    /** Paga só as compras escolhidas de uma fatura: o restante exato de cada parcela. */
+    /**
+     * Paga as compras escolhidas do cartão, de uma ou de várias faturas (v1.0.0, ADR 0058), com UMA
+     * transferência ligada a cada parcela. Sem [valorPago], paga o restante exato. Com valor
+     * diferente, [classificacao] diz o que é a diferença, dividida entre as compras na proporção do
+     * restante ou como o dono corrigiu em [porCompra]. Parcial deixa o resto na própria compra.
+     * O que as compras quitam não pode passar do que falta em cada fatura (abatimentos gerais).
+     */
     suspend fun pagarCompras(
-        contaCreditoId: String, mes: YearMonth, parcelas: Collection<String>, contaOrigemId: String, data: LocalDate, hora: Int? = null,
+        contaCreditoId: String, parcelas: Collection<String>, contaOrigemId: String, data: LocalDate,
+        valorPago: Long? = null, classificacao: ClassificacaoDiferenca? = null, porCompra: Map<String, Long> = emptyMap(), hora: Int? = null,
     ): Resultado<String> = banco.transacaoConferida {
         if (parcelas.isEmpty()) return@transacaoConferida Resultado.Falha("Escolha pelo menos uma compra.")
         val credito = contaDao.buscar(contaCreditoId)?.takeIf { it.excluidoEm == null && it.natureza == Natureza.CARTAO.name }
             ?: return@transacaoConferida Resultado.Falha("Cartão não encontrado.")
         val origem = contaOrigemValida(contaOrigemId) ?: return@transacaoConferida Resultado.Falha("Escolha a conta de onde sai o dinheiro.")
         val v = visao(credito.id)
-        val fatura = v.fatura(credito.id, mes, relogio.hoje()) ?: return@transacaoConferida Resultado.Falha("Fatura não encontrada.")
-        val escolhidas = fatura.parcelas.filter { it.obrigacao.id in parcelas && it.restante > 0 }
-        if (escolhidas.size != parcelas.toSet().size) return@transacaoConferida Resultado.Falha("Alguma compra escolhida já está paga ou não é desta fatura.")
-        val total = escolhidas.sumOf { it.restante }
-        if (escolhidas.any { it.jurosPendentes > 0 } && categoriaDao.buscarPorCodigo(CategoriasDoSistema.ENCARGOS_FINANCEIROS) == null) {
-            return@transacaoConferida Resultado.Falha(SEM_ENCARGOS)
+        val escolhidas = PagamentoDeCompras.emAberto(v, credito.id, relogio.hoje()).filter { it.obrigacao.id in parcelas }
+        if (escolhidas.size != parcelas.toSet().size) return@transacaoConferida Resultado.Falha("Alguma compra escolhida já está paga ou não é deste cartão.")
+        when (val r = PagamentoDeCompras.planejar(escolhidas, valorPago ?: escolhidas.sumOf { it.restante }, classificacao, porCompra)) {
+            is ResultadoDasCompras.Pronto -> gravarCompras(v, credito, origem, data, hora, r.plano, "compras escolhidas")
+            is ResultadoDasCompras.PrecisaClassificar -> Resultado.Falha("Diga o que é a diferença de ${Dinheiro.formatar(r.diferenca)}.")
+            is ResultadoDasCompras.Invalido -> Resultado.Falha(r.mensagem)
         }
-        if (total > fatura.restante) {
-            return@transacaoConferida Resultado.Falha("A fatura já tem ${Dinheiro.formatar(fatura.abatimentosGerais)} abatidos. Pague o restante da fatura (${Dinheiro.formatar(fatura.restante)}).")
-        }
-        val c = Contexto(relogio.novoId(), relogio.agora(), data, hora ?: relogio.horaAgora())
-        with(c) {
-            val t = mov(TipoMovimentacao.TRANSFERENCIA, total, origem.id, credito.id, null, "Fatura: ${credito.nome}",
-                "Transferência de ${Dinheiro.formatar(total)} ${origem.nome} → ${credito.nome} (compras escolhidas)")
-            for (s in escolhidas) {
-                val o = obrigacaoDao.buscar(s.obrigacao.id)!!
-                val p = ligar(o, t.id, s.restante)
-                jurosDoParcelamento(credito, o, p.id, s.jurosPendentes)?.let { return@transacaoConferida it }
+    }
+
+    /** A forma da v0.4, com o mês da fatura. Desde a v1.0.0, [mes] não limita mais as compras. */
+    @Suppress("UNUSED_PARAMETER")
+    suspend fun pagarCompras(
+        contaCreditoId: String, mes: YearMonth, parcelas: Collection<String>, contaOrigemId: String, data: LocalDate, hora: Int? = null,
+    ): Resultado<String> = pagarCompras(contaCreditoId, parcelas, contaOrigemId, data, hora = hora)
+
+    /** Confere tudo ANTES e grava [plano]: uma transferência e, em cada compra, o que [aplicarPlano] faz. */
+    private suspend fun gravarCompras(
+        v: VisaoCredito, credito: ContaEntidade, origem: ContaEntidade, data: LocalDate, hora: Int?, plano: PlanoDasCompras, motivo: String,
+    ): Resultado<String> {
+        val faturas = v.faturas(credito.id, relogio.hoje())
+        val porMes = plano.partes.groupBy { it.compra.obrigacao.mesReferencia }
+        for (f in faturas) {
+            if ((porMes[f.mes]?.sumOf { it.quitado } ?: 0) > f.restante) {
+                val nome = "%02d/%d".format(f.mes.monthValue, f.mes.year)
+                return Resultado.Falha("A fatura de $nome já tem ${Dinheiro.formatar(f.abatimentosGerais)} abatidos sem escolher compras. Dela, pague no máximo ${Dinheiro.formatar(f.restante)}.")
             }
+        }
+        val jurosAMais = PagamentoDeCompras.jurosQueNaoCabem(faturas, plano)
+        if ((plano.encargo > 0 || plano.juros > 0 || jurosAMais.isNotEmpty()) && categoriaDao.buscarPorCodigo(CategoriasDoSistema.ENCARGOS_FINANCEIROS) == null) {
+            return Resultado.Falha(SEM_ENCARGOS)
+        }
+        return with(Contexto(relogio.novoId(), relogio.agora(), data, hora ?: relogio.horaAgora())) {
+            val t = mov(TipoMovimentacao.TRANSFERENCIA, plano.totalPago, origem.id, credito.id, null, "Fatura: ${credito.nome}",
+                "Transferência de ${Dinheiro.formatar(plano.totalPago)} ${origem.nome} → ${credito.nome} ($motivo)")
+            for (parte in plano.partes) {
+                val o = obrigacaoDao.buscar(parte.compra.obrigacao.id)!!
+                aplicarPlano(credito, o, t.id, parte.plano, parte.juros, parte.compra.jurosPendentes)?.let { return it }
+            }
+            for ((id, juros) in jurosAMais) jurosDoParcelamento(credito, obrigacaoDao.buscar(id)!!, null, juros, "geral:${t.id}")?.let { return it }
             Resultado.Sucesso(t.id)
         }
     }

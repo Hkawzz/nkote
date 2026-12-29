@@ -13,6 +13,7 @@ A fatura do cartão precisa aceitar pagamento total, parcial sem escolher compra
 5. **Pagar mais que o restante** (8.1, opção a): o app pergunta a natureza (juros, multa, tarifa, IOF, outro acréscimo). O excedente vira uma DESPESA de encargo **na conta de crédito**, em "Encargos financeiros", com um acréscimo na parcela, ligado ao pagamento para ser desfeito junto.
 6. **Crediário:** pagamento por parcela, com as mesmas perguntas da v0.3. O desconto vira um AJUSTE positivo na conta do crediário mais o abatimento na parcela.
 7. **Desconto em fatura de cartão não existe na v0.4** (decisão tomada sozinho: é a opção mais simples; um pagamento menor é sempre parcial). Pode entrar depois sem mudar o banco.
+   > **Mudou na v1.0.0** ([0058](0058-pagamento-no-cartao.md)): o desconto existe no cartão, o app pergunta o que é a diferença, e o item 4 vale para compras de faturas diferentes, com a trava conferida por fatura.
 8. **Desfazer** um pagamento de crédito exclui (logicamente), numa transação: a transferência, todas as ligações e abatimentos gerais dela, e os ajustes, encargos e descontos que ela criou.
 9. Fatura vencida e não paga fica **atrasada no mês original**, sem juros automáticos.
 

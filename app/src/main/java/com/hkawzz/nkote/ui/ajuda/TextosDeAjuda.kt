@@ -120,7 +120,7 @@ object TextosDeAjuda {
         ),
         ChaveAjuda.DESCONTOS_OBTIDOS to TextoAjuda(
             titulo = "Descontos obtidos",
-            oQueE = "Quanto você deixou de pagar por ter conseguido desconto ao pagar uma conta, um crediário ou um empréstimo.",
+            oQueE = "Quanto você deixou de pagar por ter conseguido desconto ao pagar uma conta, uma fatura, um crediário ou um empréstimo.",
             exemplo = "Luz de R$ 100,00 paga com R$ 95,00 de desconto: R$ 5,00 de desconto obtido.",
             oQueNaoE = "Não é receita, e não inclui parcelas pagas antes de usar o app nem descontos que você deu.",
         ),

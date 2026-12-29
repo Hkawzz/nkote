@@ -229,6 +229,12 @@ fun ParcelaTela(obrigacaoId: String, aoVoltar: () -> Unit) {
                             inicio = { v.conta(t?.contaId)?.let { IconeDaConta(it) } },
                             fim = { TextButton(onClick = { vm.desfazer(p.movimentacaoId) }) { Text("Desfazer") } },
                         )
+                        // v1.0.0 (ADR 0058): no cartão, um pagamento pode ter outras compras; desfazer vale para todas.
+                        val juntas = vc.pagamentos.count { it.movimentacaoId == p.movimentacaoId } + vc.pagamentosFatura.count { it.movimentacaoId == p.movimentacaoId }
+                        if (juntas > 1) Text(
+                            "Faz parte de um pagamento de ${Dinheiro.formatar(t?.valor ?: 0)} com outras compras. Desfazer desfaz o pagamento inteiro.",
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(start = Espaco.m, end = Espaco.m, bottom = Espaco.s),
+                        )
                     }
                 }
             }

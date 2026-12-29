@@ -287,19 +287,24 @@ fun PagarContaTela(id: String, aoVoltar: () -> Unit) {
             }
             escolhida?.let { o ->
                 NkCabecalhoSecao("Pagar “${o.descricao}”")
-                // Fatura paga a menos vira abatimento (sem pergunta); conta e parcela perguntam.
-                val diferenca = p.valorCentavos - o.restante
-                val precisa = diferenca > 0 || (diferenca < 0 && o.tipo != com.hkawzz.nkote.dados.TipoContaEmAberto.FATURA)
-                if (precisa) {
-                    Text(
+                // v1.0.0 (ADR 0058): a fatura também pergunta quando saiu menos. O pagamento dela cobre
+                // antes as faturas anteriores em aberto, então a comparação é com o total até ela.
+                val credito by container.visaoCredito.collectAsState()
+                val ehFatura = o.tipo == com.hkawzz.nkote.dados.TipoContaEmAberto.FATURA
+                val vc = credito ?: return@Column
+                val esperado = if (ehFatura) com.hkawzz.nkote.dominio.PagamentoDeCompras.totalAte(vc, o.contaCreditoId!!, o.mes!!, container.relogio.hoje()) else o.restante
+                val diferenca = p.valorCentavos - esperado
+                val precisa = diferenca != 0L
+                if (ehFatura && esperado > o.restante) Text(
+                    "Inclui ${Dinheiro.formatar(esperado - o.restante)} de faturas anteriores em aberto: o valor paga primeiro a mais antiga.",
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = Espaco.l),
+                )
+                if (precisa) Column(Modifier.padding(horizontal = Espaco.l)) {
+                    com.hkawzz.nkote.ui.credito.PerguntaDaDiferenca(
                         if (diferenca > 0) "Saiu ${Dinheiro.formatar(diferenca)} a mais que o restante. O que é a diferença?"
                         else "Saiu ${Dinheiro.formatar(-diferenca)} a menos que o restante. O que é a diferença?",
-                        style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(horizontal = Espaco.l),
-                    )
-                    val escolhas = com.hkawzz.nkote.dominio.ClassificacaoDiferenca.entries.filter { it.pagouMenos == (diferenca < 0) }
-                    Column(Modifier.padding(horizontal = Espaco.l)) {
-                        CampoEscolha("Diferença", escolhas.map { Opcao<com.hkawzz.nkote.dominio.ClassificacaoDiferenca?>(it, it.rotulo) }, classificacao, { classificacao = it })
-                    }
+                        com.hkawzz.nkote.dominio.ClassificacaoDiferenca.entries.filter { it.pagouMenos == (diferenca < 0) }, classificacao,
+                    ) { classificacao = it }
                 }
                 Column(Modifier.padding(horizontal = Espaco.l)) {
                     NkBotaoPrimario("Aprovar como pagamento", {

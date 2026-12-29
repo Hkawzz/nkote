@@ -230,9 +230,18 @@ Regras:
 - **Pagar uma fatura é uma transferência**, nunca uma despesa: a despesa já foi contada no mês da compra.
 - **Fatura vencida com restante** fica **atrasada no mês original**. Ela não passa para a fatura seguinte e não recebe juros automáticos. Pagamentos posteriores continuam abatendo a fatura original.
 - **Um pagamento pode cobrir várias faturas em aberto**: o valor é distribuído da **mais antiga para a mais nova**. Cada fatura coberta inteira é quitada; a última, se coberta em parte, recebe um abatimento geral. A transferência é uma só.
-- **Pagar compras específicas** quita exatamente o restante das compras escolhidas e não pode passar do restante da fatura.
+- **Pagar compras específicas** ✅ v1.0.0: as compras podem ser de **faturas diferentes** do mesmo cartão. É **uma transferência só**, ligada a cada parcela, e desfazer desfaz tudo. O que se quita em cada fatura não pode passar do restante **dela** (por causa dos abatimentos gerais); se uma fatura falhar, nada é gravado. Ver [0058](decisoes/0058-pagamento-no-cartao.md).
 - **Pagar mais que o restante** das faturas em aberto: o app **pergunta a natureza** da diferença (juros, multa, tarifa, IOF, outro acréscimo). O excedente vira uma **despesa de encargo na conta do cartão**, na categoria "Encargos financeiros", com um acréscimo na parcela. Nada é automático e não existe "lançar encargo" avulso.
-- **Desconto em fatura** não existe na v0.4: pagar menos que o restante é sempre um pagamento parcial (abatimento geral).
+- **Pagar menos que o esperado** ✅ v1.0.0: o app **pergunta** se foi parcial, desconto ou outro abatimento.
+  - Em "Um valor": parcial é um abatimento geral; desconto ou outro abatimento **quita** a fatura aberta e as anteriores em aberto.
+  - Em "Escolher compras": a diferença é dividida na **proporção do restante** de cada compra (a última fecha os centavos), e cada valor pode ser corrigido, desde que a soma bata. Parcial deixa o resto na própria compra, sem abatimento geral.
+  - O desconto consome **primeiro os juros do parcelamento** de cada compra (6B.8); só o que passar vira um **AJUSTE positivo na conta do cartão**. Não é receita e entra em "Descontos obtidos".
+- **Pagar mais** em "Escolher compras" segue a mesma pergunta e a mesma divisão; cada parte vira encargo da compra.
+- **Juros e abatimentos gerais:** o restante de uma fatura nunca fica menor que os juros a pagar dela. Se um pagamento de compras escolhidas causar isso, os juros que não cabem viram despesa no mesmo pagamento.
+
+> **Exemplo de desconto.** Parcela de R$ 100,00 (R$ 90,00 da compra + R$ 10,00 de juros).
+> - Paga R$ 94,00, desconto de R$ 6,00: transferência de R$ 94,00; despesa de juros de R$ 4,00; nenhum ajuste; devido −R$ 90,00; parcela quitada.
+> - Paga R$ 88,00, desconto de R$ 12,00: transferência de R$ 88,00; nenhuma despesa de juros; ajuste de +R$ 2,00 no cartão; devido −R$ 90,00; parcela quitada.
 
 > **Exemplo de encargo.** Fatura de R$ 480,00 paga com R$ 492,00, classificando R$ 12,00 como juros: transferência de R$ 492,00 Pix → Cartão; despesa de R$ 12,00 em Encargos financeiros, na conta do cartão; acréscimo de R$ 12,00 numa parcela da fatura. Devido: R$ 0,00. Despesas do mês: +R$ 12,00 (só o encargo).
 
