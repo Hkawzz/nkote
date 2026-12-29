@@ -15,7 +15,7 @@ As análises deixaram em aberto como pagar contas fixas e avulsas, como tratar o
    - *Parcial:* registra a despesa do valor pago, e o restante continua pendente.
    - *Desconto:* registra a despesa do valor pago e um abatimento (ajuste DESCONTO) da diferença, e a obrigação fica quitada. **Não é criada nenhuma receita fictícia.**
    - Na v0.3, cada pagamento tem uma classificação. Dividir uma mesma diferença entre vários motivos pode vir depois.
-4. **Contas fixas no mês:** o botão "Lançar contas fixas de [mês]" mostra as contas fixas disponíveis para **seleção manual** e confirmação. Ele não lança todas automaticamente e **impede duplicar** a obrigação de uma conta fixa que já foi lançada naquele mês, mesmo se a operação for repetida. O assistente completo continua na v0.5.
+4. **Contas fixas no mês:** o botão "Lançar contas fixas de [mês]" mostra as contas fixas disponíveis para **seleção manual** e confirmação. Ele não lança todas automaticamente e **impede duplicar** a obrigação de uma conta fixa que já foi lançada naquele mês, mesmo se a operação for repetida. O assistente completo continua na v0.5. *(Na v1.0.0 este botão saiu: só o "Preparar [mês]" lança as contas fixas, ver a [0026](0026-preparar-mes.md).)*
 5. **Pendências:** obrigações vencidas e não quitadas continuam em "A pagar" como **atrasadas**, com o mês de referência original. Elas não mudam de mês sozinhas.
 
 ## Consequências

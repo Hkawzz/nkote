@@ -2,9 +2,7 @@ package com.hkawzz.nkote.ui
 
 import android.content.Context
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -69,29 +67,30 @@ class APagarTest {
         regra.setContent { NkPayTema { CompositionLocalProvider(LocalContainer provides container) { NkPayApp() } } }
 
         regra.onNodeWithText("A pagar").performClick()
-        esperar("Lançar contas fixas de dezembro de 2026")
+        esperar("Preparar dezembro de 2026")
         esperar("Atrasadas") // v0.9 (item 4): vencida e não paga fica na seção Atrasadas
         foto("11-apagar-antes")
 
-        // Seleção manual: marca só Luz e Internet.
-        regra.onNodeWithText("Lançar contas fixas de dezembro de 2026").performClick()
-        esperar("Marque as que entram neste mês. As que já foram lançadas não aparecem.")
-        regra.onNode(hasText("Luz") and hasAnyAncestor(isDialog())).performClick()
-        regra.onNode(hasText("Internet") and hasAnyAncestor(isDialog())).performClick()
-        foto("12-apagar-dialogo")
-        regra.onNodeWithText("Lançar 2").performClick()
-
-        esperar("2 contas fixas lançadas.")
+        // v1.0.0: um botão só. No Preparar, o Streaming é desmarcado.
+        assertEquals(0, regra.onAllNodes(hasText("Lançar contas fixas", substring = true)).fetchSemanticsNodes().size)
+        regra.onNodeWithText("Preparar dezembro de 2026").performClick()
+        esperar("Passo 1 de 4 · Contas fixas")
+        regra.onAllNodes(androidx.compose.ui.test.isToggleable())[2].performScrollTo().performClick()
+        foto("12-apagar-preparar")
+        repeat(3) { regra.onNodeWithText("Próximo").performClick(); regra.waitForIdle() }
+        regra.onNodeWithText("Confirmar").performClick()
+        esperar("Dezembro de 2026 preparado: 2 contas fixas lançadas.")
         esperar("Luz")
         foto("13-apagar-depois")
         val lancadas = runBlocking { container.obrigacoes.observar().first() }.filter { it.origem == OrigemObrigacao.FIXA }
         assertEquals(setOf("Luz", "Internet"), lancadas.map { it.descricao }.toSet())
 
-        // Repetir: só sobra o Streaming para lançar; Luz e Internet não aparecem de novo.
-        regra.onNodeWithText("Lançar contas fixas de dezembro de 2026").performClick()
-        esperar("Streaming")
-        assertEquals(0, regra.onAllNodes(hasText("Luz") and hasAnyAncestor(isDialog())).fetchSemanticsNodes().size)
-        regra.onNodeWithText("Cancelar").performClick()
+        // Repetir: só sobra o Streaming; Luz e Internet não aparecem de novo.
+        regra.onNodeWithText("Preparar dezembro de 2026").performClick()
+        esperar("Valor de Streaming")
+        assertEquals(0, regra.onAllNodes(hasText("Valor de Luz")).fetchSemanticsNodes().size)
+        regra.onNodeWithContentDescription("Voltar").performClick()
+        esperar("Preparar dezembro de 2026")
 
         // Detalhe de uma conta a pagar.
         regra.onNodeWithText("Luz").performScrollTo().performClick()

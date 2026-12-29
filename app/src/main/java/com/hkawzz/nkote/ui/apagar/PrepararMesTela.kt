@@ -16,7 +16,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
+
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -25,8 +25,12 @@ import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.hkawzz.nkote.AppContainer
+import com.hkawzz.nkote.apagar.faltaDeAntes
+import com.hkawzz.nkote.apagar.montarAPagar
+import com.hkawzz.nkote.apagar.revisao
 import com.hkawzz.nkote.dados.FixaEscolhida
 import com.hkawzz.nkote.dados.Resultado
+import com.hkawzz.nkote.dados.Visoes
 import com.hkawzz.nkote.dominio.Dinheiro
 import com.hkawzz.nkote.dominio.PrepararMes
 import com.hkawzz.nkote.dominio.VisaoAPagar
@@ -35,6 +39,7 @@ import com.hkawzz.nkote.ui.LocalContainer
 import com.hkawzz.nkote.ui.componentes.CampoDinheiro
 import com.hkawzz.nkote.ui.componentes.NkBotaoPrimario
 import com.hkawzz.nkote.ui.componentes.NkBotaoSecundario
+import com.hkawzz.nkote.ui.componentes.NkCabecalhoSecao
 import com.hkawzz.nkote.ui.componentes.NkCard
 import com.hkawzz.nkote.ui.componentes.NkDivisor
 import com.hkawzz.nkote.ui.componentes.NkListItem
@@ -58,8 +63,7 @@ class PrepararMesViewModel(private val container: AppContainer, val mes: YearMon
     /** Passo 1: id da conta fixa → marcada; valor (texto). Todas começam marcadas. */
     val marcadas = mutableStateMapOf<String, Boolean>()
     val valores = mutableStateMapOf<String, String>()
-    /** Passo 3: pendências marcadas (todas começam desmarcadas). */
-    val pendencias = mutableStateListOf<String>()
+
     var erro by mutableStateOf<String?>(null)
     var salvando by mutableStateOf(false); private set
 
@@ -81,11 +85,15 @@ class PrepararMesViewModel(private val container: AppContainer, val mes: YearMon
     fun confirmar(v: VisaoAPagar, aoTerminar: (String) -> Unit) {
         salvando = true
         viewModelScope.launch {
-            val r = container.prepararMes.confirmar(mes, escolhidas(v), pendencias.toList())
+            val r = container.prepararMes.confirmar(mes, escolhidas(v), emptyList())
             salvando = false
             when (r) {
                 is Resultado.Sucesso -> aoTerminar(
-                    "${Formatos.mes(mes)} preparado: ${r.valor.fixasLancadas} conta(s) fixa(s) lançada(s) e ${r.valor.pendenciasLevadas} pendência(s) levada(s).",
+                    "${Formatos.mes(mes)} preparado: " + when (val n = r.valor.fixasLancadas) {
+                        0 -> "nenhuma conta fixa nova."
+                        1 -> "1 conta fixa lançada."
+                        else -> "$n contas fixas lançadas."
+                    },
                 )
                 is Resultado.Falha -> erro = r.mensagem
             }
@@ -93,13 +101,14 @@ class PrepararMesViewModel(private val container: AppContainer, val mes: YearMon
     }
 }
 
-private val TITULOS = listOf("Contas fixas", "Parcelas previstas", "Pendências atrasadas", "Revisão")
+private val TITULOS = listOf("Contas fixas", "Parcelas previstas", "O que falta pagar de antes", "Revisão")
 
 @Composable
 fun PrepararMesTela(mes: YearMonth, aoVoltar: () -> Unit, aoTerminar: (String) -> Unit = { aoVoltar() }) {
     val container = LocalContainer.current
     val vm = nkViewModel(chave = "preparar-$mes") { PrepararMesViewModel(it, mes) }
     val visao by container.visaoAPagar.collectAsState()
+    val financeira by container.visao.collectAsState()
     val credito by container.visaoCredito.collectAsState()
     val emprestimos by container.visaoEmprestimos.collectAsState()
     val hoje = container.relogio.hoje()
@@ -109,7 +118,8 @@ fun PrepararMesTela(mes: YearMonth, aoVoltar: () -> Unit, aoTerminar: (String) -
         if (!vm.carregado) return@Subtela
         val fixas = PrepararMes.fixas(v, mes)
         val parcelas = PrepararMes.parcelasPrevistas(credito, emprestimos, mes, hoje)
-        val pendencias = PrepararMes.pendencias(v, mes, hoje)
+        // v1.0.0: a mesma lista da tela A pagar, para o total da revisão bater com o "Falta pagar".
+        val lista = montarAPagar(Visoes(financeira ?: return@Subtela, v, credito ?: return@Subtela, emprestimos ?: return@Subtela), mes, hoje)
         Column(modifier.fillMaxSize()) {
             Column(
                 Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = Espaco.l, vertical = Espaco.xs),
@@ -143,7 +153,7 @@ fun PrepararMesTela(mes: YearMonth, aoVoltar: () -> Unit, aoTerminar: (String) -
                                 if (i > 0) NkDivisor()
                                 NkListItem(
                                     titulo = p.titulo,
-                                    subtitulo = (p.vencimento?.let { "Vence ${Formatos.data(it)}" } ?: "Sem vencimento") +
+                                    subtitulo = (p.vencimento?.let { (if (it < hoje) "Venceu " else "Vence ") + Formatos.data(it) } ?: "Sem vencimento") +
                                         (if (p.juros > 0) " · inclui ${Dinheiro.formatar(p.juros)} de juros" else ""),
                                     fim = { NkValor(p.valor) },
                                     linhas = 2,
@@ -153,42 +163,40 @@ fun PrepararMesTela(mes: YearMonth, aoVoltar: () -> Unit, aoTerminar: (String) -
                         if (parcelas.isNotEmpty()) NkValorRotulado("Total das parcelas, juros incluídos", parcelas.sumOf { it.valor })
                     }
                     3 -> {
-                        NkTextoAjuda("Contas de meses anteriores ainda não pagas. Marque as que você quer ver também neste mês: elas continuam com o vencimento, o valor e o mês originais, e continuam atrasadas. As não marcadas continuam como pendentes no mês delas. Nada some.")
-                        if (pendencias.isEmpty()) NkTextoAjuda("Nenhuma pendência de meses anteriores.")
-                        else NkCard {
-                            pendencias.forEachIndexed { i, s ->
-                                if (i > 0) NkDivisor()
-                                val id = s.obrigacao.id
-                                Row(Modifier.padding(horizontal = Espaco.xs), verticalAlignment = Alignment.CenterVertically) {
-                                    Checkbox(checked = id in vm.pendencias, onCheckedChange = { if (it) vm.pendencias.add(id) else vm.pendencias.remove(id) })
-                                    Column(Modifier.weight(1f).padding(vertical = Espaco.xs)) {
-                                        Text(s.obrigacao.descricao, style = MaterialTheme.typography.bodyLarge)
-                                        Text(
-                                            (s.obrigacao.mesReferencia?.let { "ref. %02d/%d".format(it.monthValue, it.year) } ?: "") +
-                                                (s.obrigacao.vencimento?.let { " · venceu ${Formatos.data(it)}" } ?: "") + " · ${s.status.rotulo}",
-                                            style = MaterialTheme.typography.bodySmall, color = corDoStatus(s.status),
-                                        )
-                                    }
-                                    NkValor(s.restante)
-                                    Spacer(Modifier.padding(end = Espaco.s))
+                        NkTextoAjuda("Contas de meses anteriores que você ainda não pagou. Só para conferência: elas já aparecem em A pagar, com o mês e o vencimento delas, e nada muda aqui.")
+                        val antes = lista.faltaDeAntes()
+                        if (antes.vazio) NkTextoAjuda("Nada ficou para trás.")
+                        for ((titulo, contas) in listOf("Atrasadas" to antes.atrasadas, "Ainda não venceram" to antes.aVencer, "Sem vencimento" to antes.semVencimento)) {
+                            if (contas.isEmpty()) continue
+                            NkCabecalhoSecao(titulo)
+                            NkCard {
+                                contas.forEachIndexed { i, a ->
+                                    if (i > 0) NkDivisor()
+                                    LinhaDeAntes(a, hoje)
                                 }
                             }
                         }
+                        if (!antes.vazio) NkValorRotulado("Total que falta de antes", antes.total)
                     }
                     else -> {
                         val escolhidas = vm.escolhidas(v)
-                        val levadas = pendencias.filter { it.obrigacao.id in vm.pendencias }
-                        val total = PrepararMes.totalPrevisto(v, mes, hoje, escolhidas.map { it.valor }, levadas, parcelas)
+                        val rev = lista.revisao(escolhidas.map { it.valor })
+                        val antes = lista.faltaDeAntes()
                         NkCard {
                             Column(Modifier.padding(Espaco.m), verticalArrangement = Arrangement.spacedBy(Espaco.xs)) {
-                                Text("Vai entrar em ${Formatos.mes(mes).lowercase()}:", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                Text("• ${escolhidas.size} conta(s) fixa(s): ${Dinheiro.formatar(escolhidas.sumOf { it.valor })}")
-                                for (e in escolhidas) Text("    ${fixas.firstOrNull { it.fixa.id == e.contaFixaId }?.fixa?.nome}: ${Dinheiro.formatar(e.valor)}", style = MaterialTheme.typography.bodySmall)
-                                Text("• ${levadas.size} pendência(s) levada(s): ${Dinheiro.formatar(levadas.sumOf { maxOf(0, it.restante) })}")
-                                Text("• Parcelas previstas (já existem): ${Dinheiro.formatar(parcelas.sumOf { it.valor })}")
+                                LinhaDaRevisao("Contas do mês", rev.contasDoMes)
+                                if (rev.contasJaNoMes > 0) DetalheDaRevisao("Já lançadas, a pagar: ${Dinheiro.formatar(rev.contasJaNoMes)}")
+                                for (e in escolhidas) DetalheDaRevisao("${fixas.firstOrNull { it.fixa.id == e.contaFixaId }?.fixa?.nome} (entra agora): ${Dinheiro.formatar(e.valor)}")
                                 NkDivisor()
-                                NkValorRotulado("Total previsto do mês", total)
-                                Text("Inclui o que já está no mês e falta pagar.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                LinhaDaRevisao("Parcelas do mês", rev.parcelas)
+                                NkDivisor()
+                                LinhaDaRevisao("O que falta de antes", rev.deAntes)
+                                for ((rotulo, contas) in listOf("Atrasadas" to antes.atrasadas, "Ainda não venceram" to antes.aVencer, "Sem vencimento" to antes.semVencimento)) {
+                                    if (contas.isNotEmpty()) DetalheDaRevisao("$rotulo: ${Dinheiro.formatar(contas.sumOf { it.restante })}")
+                                }
+                                NkDivisor()
+                                NkValorRotulado("Falta pagar em ${Formatos.mes(mes).lowercase()}", rev.total)
+                                DetalheDaRevisao("É o \"Falta pagar\" que vai aparecer em A pagar depois de confirmar.")
                             }
                         }
                         if (escolhidas.any { it.valor <= 0 }) Text("Toda conta fixa marcada precisa de um valor maior que zero.", color = RosaDespesa)
@@ -206,3 +214,13 @@ fun PrepararMesTela(mes: YearMonth, aoVoltar: () -> Unit, aoTerminar: (String) -
         }
     }
 }
+
+@Composable
+private fun LinhaDaRevisao(rotulo: String, valor: Long) = Row(verticalAlignment = Alignment.CenterVertically) {
+    Text(rotulo, Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
+    NkValor(valor)
+}
+
+@Composable
+private fun DetalheDaRevisao(texto: String) =
+    Text(texto, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

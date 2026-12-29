@@ -4,6 +4,15 @@ Todas as mudanças relevantes de cada versão. Formato inspirado em [Keep a Chan
 
 As notas de cada Release do GitHub são tiradas automaticamente da seção da versão correspondente.
 
+## [1.0.0] - em preparação
+
+### Mudou
+- **A pagar mais clara:**
+  - Um botão só, "Preparar [mês]". "Lançar contas fixas" saiu: no Preparar você já escolhe quais entram e o valor.
+  - "Vencem antes de [mês]" mostra, em amarelo, as contas de meses anteriores que ainda não venceram, com o mês delas e "vence em X dias". As sem vencimento têm uma seção própria, e "Deste mês" só tem contas do próprio mês.
+  - No Preparar, "O que falta pagar de antes" é só conferência: não há mais nada para "levar". As que você já tinha levado aparecem na seção certa, uma vez só.
+  - A revisão separa contas do mês, parcelas e o que falta de antes, e o total é o mesmo "Falta pagar" da tela.
+
 ## [0.13.0] - 2026-12-18
 
 > **Antes de atualizar, faça um backup** (Mais → Backup → Fazer backup agora) e guarde o arquivo fora do celular.
