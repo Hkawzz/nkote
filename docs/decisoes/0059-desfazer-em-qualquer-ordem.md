@@ -25,6 +25,9 @@ podia deixar o devido diferente das faturas. Eram dois defeitos, os dois desde a
 4. **O cálculo dos juros a pagar desconta os que o desconto consumiu.** Eles são a parte do abatimento sem
    movimentação, então não é preciso gravar nada novo.
 5. **Diferenças antigas não são corrigidas caladas.** O Desfazer só cuida dos juros que ele mesmo soltaria.
+6. **A parcela quitada antes do app fica de fora.** Os juros dela foram pagos antes e, por regra, não são
+   despesa aqui. Sem esta exceção, eles pareciam "sem lugar", e o Desfazer podia dar a ela os juros de outra
+   compra da mesma fatura (achado logo depois da primeira versão desta correção, antes de publicar).
 
 O banco não muda (versão 12).
 

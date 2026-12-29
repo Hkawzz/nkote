@@ -135,6 +135,36 @@ class DesfazerForaDeOrdemTest {
         assertEquals(1_000L, encargos())
     }
 
+    /** Compra com juros feita antes do app: a 1ª parcela já paga, parte da 2ª e a última adiantada com desconto. */
+    private suspend fun comprarAntes(conta: String): List<String> {
+        val c = ok(s.compras.registrar(NovaCompra(
+            conta, "Antiga", null, LocalDate.of(2026, 11, 1), 36_000, 4, jan.atDay(12), anteriorAoApp = true, parcelasJaPagas = 1,
+            pagoEmParteDaSeguinte = 3_333, valorParcela = 10_000, antecipadas = listOf(Antecipada(4, 7_000)),
+        )))
+        return banco.obrigacaoDao().daCompra(c).sortedBy { it.numeroParcela }.map { it.id }
+    }
+
+    /**
+     * A parcela paga antes do app tem juros que não são despesa, por regra: eles não esperam um
+     * pagamento. Os juros que passam adiante têm de ficar na compra certa, não nela.
+     */
+    @Test fun `parcela paga antes do app na mesma fatura nao fica com os juros de outra compra`(): Unit = runBlocking {
+        comprarAntes(cartao)
+        comprar(cartao, "Sem juros", 10_000, jan)
+        val b = comprar(cartao, "Com juros", 9_000, jan, parcela = 10_000).single()
+        val antes = retrato()
+        for (ordem in listOf(listOf(0, 1, 2), listOf(0, 2, 1), listOf(1, 0, 2), listOf(1, 2, 0), listOf(2, 0, 1), listOf(2, 1, 0))) {
+            val feitos = listOf(
+                ok(s.pagamentosCredito.pagarFatura(cartao, jan, pix, hoje, 5_000, null)),
+                ok(s.pagamentosCredito.pagarCompras(cartao, listOf(b), pix, hoje, 4_000, ClassificacaoDiferenca.PARCIAL)),
+                ok(s.pagamentosCredito.pagarCompras(cartao, listOf(b), pix, hoje.plusDays(1))),
+            )
+            fecha("os três pagos")
+            for (i in ordem) { desfazer(feitos[i]); fecha("ordem $ordem, depois de desfazer o $i") }
+            assertEquals("ordem $ordem", antes, retrato())
+        }
+    }
+
     // ------------------------------------------------------------------ muitas sequências
 
     // Mais parciais que o resto: é o parcial seguido de outro pagamento da mesma parcela que embaralha os juros.
@@ -218,5 +248,31 @@ class DesfazerForaDeOrdemTest {
             } }
             assertTrue("$tipo: $pagos pagamentos", pagos > 150)
         }
+    }
+
+    @Test fun `com compra de antes do app - cartao e crediario, sorteados e desfeitos em qualquer ordem`(): Unit = runBlocking {
+        comprarAntes(cartao)
+        comprar(cartao, "A", 18_000, jan, parcela = 10_000, n = 2)
+        comprar(cartao, "B", 5_000, jan, parcela = 9_000)
+        val noCartao = (1..40).sumOf { semente -> embaralhar(semente, 12) { r ->
+            val abertas = credito().faturas(cartao, hoje).filter { it.emAberto }
+            if (abertas.isEmpty()) null
+            else if (r.nextInt(3) == 0) {
+                val ate = abertas.random(r).mes
+                val (valor, dif) = sortear(r, abertas.filter { it.mes <= ate }.sumOf { it.restante })
+                s.pagamentosCredito.pagarFatura(cartao, ate, pix, hoje, valor, dif)
+            } else {
+                val escolhidas = abertas.flatMap { it.parcelas }.filter { it.restante > 0 }.shuffled(r).let { it.take(r.nextInt(1, it.size + 1)) }
+                val (valor, dif) = sortear(r, escolhidas.sumOf { it.restante }, escolhidas.size.toLong())
+                s.pagamentosCredito.pagarCompras(cartao, escolhidas.map { it.obrigacao.id }, pix, hoje, valor, dif)
+            }
+        } }
+        val ps = comprarAntes(loja) + comprar(loja, "Rádio", 1_000, jan, parcela = 9_000)
+        val naLoja = (1..30).sumOf { semente -> embaralhar(semente, 14) { r ->
+            val p = ps.random(r)
+            val falta = credito().situacaoDaParcela(p, hoje)!!.restante
+            if (falta <= 0) null else sortear(r, falta).let { (valor, dif) -> s.pagamentosCredito.pagarParcela(p, pix, hoje, valor, dif) }
+        } }
+        assertTrue("$noCartao no cartão, $naLoja no crediário", noCartao > 150 && naLoja > 100)
     }
 }
