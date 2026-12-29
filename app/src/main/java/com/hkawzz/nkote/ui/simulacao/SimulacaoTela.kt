@@ -26,10 +26,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import com.hkawzz.nkote.dados.CartaoNaSimulacao
+import com.hkawzz.nkote.dados.FeitoNaSimulacao
 import com.hkawzz.nkote.dados.FichaDaSimulacao
 import com.hkawzz.nkote.dados.ItemDaSimulacao
 import com.hkawzz.nkote.dados.NumerosDaSimulacao
+import com.hkawzz.nkote.dados.ResumoDaSimulacao
+import com.hkawzz.nkote.dados.descreverRegistro
 import com.hkawzz.nkote.dominio.Dinheiro
+import com.hkawzz.nkote.ui.Formatos
 import com.hkawzz.nkote.ui.LocalSimulacoes
 import com.hkawzz.nkote.ui.LocalSimulando
 import com.hkawzz.nkote.ui.componentes.NkBotaoPrimario
@@ -41,11 +46,7 @@ import com.hkawzz.nkote.ui.theme.RosaDespesa
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.json.JsonElement
-import kotlinx.serialization.json.JsonNull
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.longOrNull
+
 
 /**
  * v0.13 (item 5, ADR 0050): Mais → Simular. Sem simulação aberta: começar (dos números de agora ou
@@ -60,13 +61,13 @@ fun SimulacaoTela(aoVoltar: () -> Unit) {
     val escopo = rememberCoroutineScope()
     var ocupado by remember { mutableStateOf(false) }
     var mensagem by remember { mutableStateOf<String?>(null) }
-    var numeros by remember { mutableStateOf<Pair<NumerosDaSimulacao, NumerosDaSimulacao>?>(null) }
-    var mudancas by remember { mutableStateOf<List<ItemDaSimulacao>?>(null) }
+    var resumo by remember { mutableStateOf<ResumoDaSimulacao?>(null) }
     var conflitos by remember { mutableStateOf<List<ItemDaSimulacao>?>(null) }
     val ficarComOApp = remember { mutableStateMapOf<String, Boolean>() }
     var confirmarDescartar by remember { mutableStateOf(false) }
 
     fun rodar(acao: suspend () -> Unit) {
+        if (ocupado) return // o segundo toque seguido não faz nada
         ocupado = true; mensagem = null
         escopo.launch {
             runCatching { acao() }.onFailure { mensagem = "Não foi possível: ${it.message ?: it.javaClass.simpleName}" }
@@ -83,9 +84,8 @@ fun SimulacaoTela(aoVoltar: () -> Unit) {
 
     LaunchedEffect(simulando) {
         if (simulando && simulacoes != null) {
-            numeros = withContext(Dispatchers.IO) { runCatching { simulacoes.numeros() }.getOrNull() }
-            mudancas = withContext(Dispatchers.IO) {
-                runCatching { simulacoes.itens() }.onFailure { mensagem = "Não foi possível ler as mudanças da simulação: ${it.message ?: it.javaClass.simpleName}" }.getOrNull()
+            resumo = withContext(Dispatchers.IO) {
+                runCatching { simulacoes.resumo() }.onFailure { mensagem = "Não foi possível ler as mudanças da simulação: ${it.message ?: it.javaClass.simpleName}" }.getOrNull()
             }
         }
     }
@@ -124,8 +124,11 @@ fun SimulacaoTela(aoVoltar: () -> Unit) {
                     },
                     style = MaterialTheme.typography.bodyMedium,
                 )
-                numeros?.let { (antes, depois) -> QuadroAntesDepois(antes, depois) }
-                mudancas?.let { m ->
+                resumo?.let { x ->
+                    val m = x.itens
+                    QuadroAntesDepois(x.antes, x.depois)
+                    if (x.feitos.isNotEmpty()) QuadroDoQueFoiFeito(x.feitos)
+                    if (x.cartoes.isNotEmpty()) QuadroDosCartoes(x.cartoes)
                     Text(
                         if (m.isEmpty()) "Nenhuma mudança feita na simulação." else "${m.size} registro(s) mexido(s) na simulação" + (m.count { it.conflito }.takeIf { it > 0 }?.let { ", $it também mudou no app depois" } ?: "") + ".",
                         style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -144,7 +147,7 @@ fun SimulacaoTela(aoVoltar: () -> Unit) {
                                 conflitos = emConflito
                             }
                         }
-                    }, habilitado = !ocupado && mudancas?.isNotEmpty() == true)
+                    }, habilitado = !ocupado && resumo?.itens?.isNotEmpty() == true)
                     NkBotaoSecundario("Descartar", { confirmarDescartar = true }, habilitado = !ocupado)
                     NkBotaoSecundario("Voltar à simulação", aoVoltar, habilitado = !ocupado)
                 } else {
@@ -153,8 +156,8 @@ fun SimulacaoTela(aoVoltar: () -> Unit) {
                         NkCard {
                             Column(Modifier.padding(Espaco.m), verticalArrangement = Arrangement.spacedBy(Espaco.xs)) {
                                 Text(item.resumo, style = MaterialTheme.typography.titleSmall)
-                                OpcaoDoItem("Manter o do app: ${descrever(item.noApp)}", ficarComOApp[item.chave] == true) { ficarComOApp[item.chave] = true }
-                                OpcaoDoItem("Usar o da simulação: ${descrever(item.naSimulacao)}", ficarComOApp[item.chave] == false) { ficarComOApp[item.chave] = false }
+                                OpcaoDoItem("Manter o do app: ${descreverRegistro(item.noApp)}", ficarComOApp[item.chave] == true) { ficarComOApp[item.chave] = true }
+                                OpcaoDoItem("Usar o da simulação: ${descreverRegistro(item.naSimulacao)}", ficarComOApp[item.chave] == false) { ficarComOApp[item.chave] = false }
                             }
                         }
                     }
@@ -203,6 +206,38 @@ private fun QuadroAntesDepois(antes: NumerosDaSimulacao, depois: NumerosDaSimula
     }
 }
 
+/** v1.0.0 (item 7): o que foi feito, com o valor e a data. */
+@Composable
+private fun QuadroDoQueFoiFeito(feitos: List<FeitoNaSimulacao>) {
+    NkCard {
+        Column(Modifier.padding(Espaco.m), verticalArrangement = Arrangement.spacedBy(Espaco.xs)) {
+            Text("O que você fez (${feitos.size})", style = MaterialTheme.typography.labelLarge)
+            for (f in feitos) Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(end = Espaco.s)) {
+                    Text(f.texto, style = MaterialTheme.typography.bodyMedium)
+                    Text(Formatos.data(f.data), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                f.valor?.let { Text(Dinheiro.formatar(it), style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold) }
+            }
+        }
+    }
+}
+
+/** v1.0.0 (item 7): o "Falta pagar" dos cartões e crediários mexidos, no app e na simulação. */
+@Composable
+private fun QuadroDosCartoes(cartoes: List<CartaoNaSimulacao>) {
+    NkCard {
+        Column(Modifier.padding(Espaco.m), verticalArrangement = Arrangement.spacedBy(Espaco.xs)) {
+            Row(Modifier.fillMaxWidth()) {
+                Text("Falta pagar", Modifier.weight(1.2f), style = MaterialTheme.typography.labelLarge)
+                Text("No app", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                Text("Na simulação", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+            }
+            for (c in cartoes) LinhaAntesDepois(c.nome, c.faltaNoApp?.let(Dinheiro::formatar) ?: "não existe", c.faltaNaSimulacao?.let(Dinheiro::formatar) ?: "não existe")
+        }
+    }
+}
+
 @Composable
 private fun LinhaAntesDepois(rotulo: String, antes: String, depois: String) {
     Row(Modifier.fillMaxWidth()) {
@@ -217,21 +252,6 @@ private fun OpcaoDoItem(texto: String, marcada: Boolean, aoMarcar: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         RadioButton(selected = marcada, onClick = aoMarcar)
         Text(texto, style = MaterialTheme.typography.bodySmall)
-    }
-}
-
-/** Uma linha legível de um registro: o nome ou a descrição, o valor e se está excluído. */
-internal fun descrever(r: JsonElement?): String {
-    val o = r as? JsonObject ?: return "não existe"
-    fun texto(chave: String) = (o[chave] as? JsonPrimitive)?.takeIf { it.isString }?.content
-    fun numero(chave: String) = (o[chave] as? JsonPrimitive)?.longOrNull
-    val nome = texto("nome") ?: texto("descricao") ?: "sem nome"
-    val valor = numero("valorCentavos") ?: numero("valorTotalCentavos") ?: numero("saldoInicialCentavos")
-    val excluido = o["excluidoEm"].let { it != null && it !is JsonNull }
-    return buildString {
-        append(nome)
-        valor?.let { append(" · ").append(Dinheiro.formatar(it)) }
-        if (excluido) append(" (excluído)")
     }
 }
 
