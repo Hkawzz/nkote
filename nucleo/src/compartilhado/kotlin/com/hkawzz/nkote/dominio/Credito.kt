@@ -183,9 +183,19 @@ data class VisaoCredito(
             .groupBy { it.obrigacaoId }.mapValues { (_, l) -> l.sumOf { a -> a.valor - (a.movimentacaoId?.let { valorDaMov[it] ?: a.valor } ?: 0) } }
     }
 
-    /** Juros previstos da parcela que ainda não viraram despesa nem foram descontados. */
+    /** O que cada parcela já teve quitado antes do app (pago ou descontado na antecipação). */
+    private val resolvidoAntesDoApp by lazy {
+        ajustes.filter { it.natureza == NaturezaAjuste.QUITADA_ANTES_DO_APP || it.natureza == NaturezaAjuste.DESCONTO_ANTES_DO_APP }
+            .groupBy { it.obrigacaoId }.mapValues { (_, l) -> l.sumOf { it.valor } }
+    }
+
+    /**
+     * Juros previstos da parcela que ainda não viraram despesa nem foram descontados. A parcela quitada
+     * antes do app não tem nenhum: os juros dela foram pagos lá e, por regra, nunca viram despesa aqui.
+     */
     private fun jurosSemPagar(o: Obrigacao): Long =
-        maxOf(0, o.valorPrevisto - parteDaCompra(o) - (jurosResolvidos[o.id] ?: 0) - (jurosDescontados[o.id] ?: 0))
+        if ((resolvidoAntesDoApp[o.id] ?: 0) >= o.valorPrevisto) 0
+        else maxOf(0, o.valorPrevisto - parteDaCompra(o) - (jurosResolvidos[o.id] ?: 0) - (jurosDescontados[o.id] ?: 0))
 
     /**
      * v1.0.0 (ADR 0059): juros que ainda não foram pagos, mas não cabem no que falta: a parcela (ou a
