@@ -11,6 +11,7 @@ import com.hkawzz.nkote.dados.NkPayBanco
 import com.hkawzz.nkote.dados.NumerosDaSimulacao
 import com.hkawzz.nkote.dados.PastaDeBackup
 import com.hkawzz.nkote.dados.RegistroDeBackupEmMemoria
+import com.hkawzz.nkote.dados.ResumoDaSimulacao
 import com.hkawzz.nkote.dados.Sincronizador
 import com.hkawzz.nkote.dados.criarSimulacao
 import com.hkawzz.nkote.dados.numerosDe
@@ -22,6 +23,8 @@ import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import java.io.ByteArrayOutputStream
@@ -51,6 +54,8 @@ class Simulacoes(
     /** O container da simulação aberta (null = o app de verdade). */
     val atual: StateFlow<AppContainer?> = _atual
     private var escopo: CoroutineScope? = null
+    /** Um encerramento por vez. */
+    private val umaVez = Mutex()
     @Volatile var ficha: FichaDaSimulacao? = null
         private set
 
@@ -98,6 +103,9 @@ class Simulacoes(
     /** O backup de agora do app de verdade (para "Simular a partir dos números de agora"). */
     suspend fun backupDeAgora(): ByteArray = ByteArrayOutputStream().also { real.backup.exportar(it, marcarComoUltimo = false) }.toByteArray()
 
+    /** v1.0.0 (item 7): antes e depois, o que foi feito e os cartões mexidos. */
+    suspend fun resumo(): ResumoDaSimulacao = aplicador().let { (a, f) -> a.resumo(f) }
+
     /** Antes e depois: os números do app e os da simulação. */
     suspend fun numeros(): Pair<NumerosDaSimulacao, NumerosDaSimulacao> {
         val sim = _atual.value ?: error("Nenhuma simulação aberta.")
@@ -116,7 +124,9 @@ class Simulacoes(
      * "Salvar no app": guarda antes `antes-da-simulacao-<data>.nkote`, leva só as mudanças (menos as
      * de [ficarComOApp]) e encerra a simulação. Devolve o texto para o dono.
      */
-    suspend fun salvar(ficarComOApp: Set<String>): String {
+    suspend fun salvar(ficarComOApp: Set<String>): String = umaVez.withLock {
+        // v1.0.0: o segundo toque chega aqui com a simulação já encerrada: nada a fazer.
+        if (_atual.value == null) return _aviso.value.orEmpty()
         val (a, f) = aplicador()
         val onde = guardarAntes()
         val gravados = a.aplicar(f, ficarComOApp)
@@ -127,7 +137,8 @@ class Simulacoes(
     }
 
     /** "Descartar": nada vai para o app; a simulação fica em simulacoes/descartadas (as 3 últimas). */
-    suspend fun descartar() {
+    suspend fun descartar(): Unit = umaVez.withLock {
+        if (_atual.value == null) return
         _aviso.value = "Simulação descartada. Nada foi para os seus dados; ela fica guardada em simulacoes/descartadas (as 3 últimas)."
         encerrar("descartadas")
     }

@@ -29,6 +29,9 @@ import com.hkawzz.nkote.ui.LocalSimulacoes
 import com.hkawzz.nkote.ui.LocalSimulando
 import com.hkawzz.nkote.ui.NkPayApp
 import com.hkawzz.nkote.ui.theme.NkPayTema
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -121,6 +124,17 @@ class SimulacoesTest {
         assertEquals(1, File(contexto.filesDir, "simulacoes/aplicadas").listFiles()!!.size)
     }
 
+    @Test fun `salvar duas vezes ao mesmo tempo grava uma vez so`(): Unit = runBlocking {
+        val s = simulacoes()
+        s.comecar(FichaDaSimulacao.ORIGEM_AGORA, s.backupDeAgora())
+        despesa(s.atual.value!!, 30_000, "Notebook simulado")
+        val textos = listOf(async(Dispatchers.IO) { s.salvar(emptySet()) }, async(Dispatchers.IO) { s.salvar(emptySet()) }).awaitAll()
+        assertEquals(1, textos.toSet().size)
+        assertEquals(2, real.banco.sincronizacaoDao().movimentacoes().size)
+        assertEquals(1, real.banco.auditoriaDao().listarTodas().count { it.resumo.endsWith("(da simulação)") })
+        assertEquals(1, backup.arquivos.keys.count { it.startsWith("antes-da-simulacao-") })
+    }
+
     @Test fun `descartar nao toca o app e guarda as 3 ultimas`(): Unit = runBlocking {
         repeat(4) { i ->
             val s = simulacoes()
@@ -154,8 +168,12 @@ class SimulacoesTest {
     @Test fun `faixa da simulacao e tela de encerrar`() {
         val s = simulacoes()
         runBlocking {
+            val hoje = LocalDate.now()
+            val cartao = ok(real.contas.criar(Conta("", "Cartao ficticio", Natureza.CARTAO, null, 0, hoje, limite = 500_000, diaFechamento = 5, diaVencimento = 12)))
+            ok(real.compras.registrar(com.hkawzz.nkote.dados.NovaCompra(cartao, "Tenis", null, hoje, 20_000, 2, hoje.plusMonths(1))))
             s.comecar(FichaDaSimulacao.ORIGEM_AGORA, s.backupDeAgora())
             despesa(s.atual.value!!, 30_000, "Notebook simulado")
+            ok(s.atual.value!!.compras.registrar(com.hkawzz.nkote.dados.NovaCompra(cartao, "Celular", null, hoje, 120_000, 10, hoje.plusMonths(1))))
         }
         regra.setContent {
             NkPayTema {
@@ -165,7 +183,11 @@ class SimulacoesTest {
         regra.waitUntil(10_000) { regra.onAllNodes(hasText("Simulação · nada aqui é real ainda")).fetchSemanticsNodes().isNotEmpty() }
         regra.onRoot().captureRoboImage("build/outputs/roborazzi/v13-simulacao-inicio.png")
         regra.onNodeWithText("Encerrar").performClick()
-        regra.waitUntil(10_000) { regra.onAllNodes(hasText("1 registro(s) mexido(s) na simulação.")).fetchSemanticsNodes().isNotEmpty() }
+        regra.waitUntil(10_000) { regra.onAllNodes(hasText("registro(s) mexido(s) na simulação.", substring = true)).fetchSemanticsNodes().isNotEmpty() }
+        regra.onNodeWithText("O que você fez (2)").assertExists()
+        regra.onNodeWithText("Compra “Celular” em 10 parcelas").assertExists()
+        regra.onNodeWithText("Cartao ficticio").assertExists()
+        regra.onNodeWithText("R$ 1.400,00").assertExists()
         regra.onRoot().captureRoboImage("build/outputs/roborazzi/v13-simulacao-encerrar.png")
     }
 }
