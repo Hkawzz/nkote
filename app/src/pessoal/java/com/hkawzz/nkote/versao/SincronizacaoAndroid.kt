@@ -63,7 +63,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -360,14 +362,40 @@ object SincronizacaoPessoal {
     fun pasta(context: Context, c: com.hkawzz.nkote.AppContainer): PastaDaSincronizacaoAndroid? =
         sincronizador(context, c)?.let { pastaDoSincronizador }
 
+    /** v1.0.0 (item 9): quantas sincronizações estão esperando a pasta agora (o selo mostra "Buscando…"). */
+    val buscando = MutableStateFlow(0)
+
     /** Sincroniza e confere se o outro aparelho publicou uma base nova. Usado por todos os caminhos. */
     suspend fun sincronizarAgora(context: Context, c: com.hkawzz.nkote.AppContainer): Sincronizador.Resultado? {
         // v0.13 (item 5, ADR 0050): com uma simulação aberta, a sincronização fica pausada.
         if ((context.applicationContext as? NkPayAplicacao)?.simulacoes?.ativa == true) return null
         val s = sincronizador(context, c) ?: return null
-        val r = s.sincronizar()
-        if (r.situacao != Sincronizador.Situacao.FALHA) runCatching { baseNova.value = s.baseNovaNaPasta() }
-        return r
+        return comAviso {
+            val r = s.sincronizar()
+            if (r.situacao != Sincronizador.Situacao.FALHA) runCatching { baseNova.value = s.baseNovaNaPasta() }
+            r
+        }
+    }
+
+    /** Conta [acao] como "buscando" enquanto ela roda, mesmo que falhe ou seja interrompida. */
+    internal suspend fun <T> comAviso(acao: suspend () -> T): T {
+        buscando.update { it + 1 }
+        try { return acao() } finally { buscando.update { it - 1 } }
+    }
+
+    /**
+     * v1.0.0 (item 9, ADR 0061): com o app na tela, busca NA HORA em que ele aparece (ao abrir e ao
+     * voltar), depois a cada [cadaMs], e 2 s depois de cada mudança feita aqui ([mudancas]). Antes, ao
+     * voltar, a busca ia para a fila do Android, que podia demorar, e o ciclo só começava 1 minuto depois.
+     */
+    internal suspend fun enquantoNaTela(dono: LifecycleOwner, mudancas: Flow<*>, cadaMs: Long = 60_000, sincronizar: suspend () -> Unit) {
+        dono.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            launch { mudancas.drop(1).debounce(2_000).collect { sincronizar() } }
+            while (true) {
+                sincronizar()
+                delay(cadaMs)
+            }
+        }
     }
 
     /** Um por processo: a cópia "antes do primeiro lote" é feita uma vez por sessão. */
@@ -400,14 +428,13 @@ object SincronizacaoPessoal {
         baseNova.value = null
     }
 
-    /** Ao abrir o app e ao ir para segundo plano (a tarefa sai logo se estiver desligada); a cada 15 min se ligada. */
+    /** Com o app na tela, [enquantoNaTela]; ao ir para segundo plano e a cada 15 min, pelo WorkManager. */
     fun iniciar(app: android.app.Application) {
         // v0.10: a cópia para o PC parou; a tarefa antiga, se ainda estiver na fila, sai.
         WorkManager.getInstance(app).cancelUniqueWork("copia-para-pc")
         if (pastaUri(app) != null) agendarPeriodica(app)
         val dono = ProcessLifecycleOwner.get()
         dono.lifecycle.addObserver(object : DefaultLifecycleObserver {
-            override fun onStart(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
             override fun onStop(owner: LifecycleOwner) { if (pastaUri(app) != null) agora(app) }
         })
         // v0.11.2: com o app aberto, sincroniza logo depois de cada lançamento (2 s sem mudar nada) e
@@ -415,16 +442,7 @@ object SincronizacaoPessoal {
         // app, e o que o PC mandava só chegava ao abrir de novo: parecia sempre "um atrás".
         val container = (app as? NkPayAplicacao)?.container ?: return
         dono.lifecycleScope.launch {
-            dono.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                launch {
-                    container.banco.sincronizacaoDao().observarUltimaPosicaoDaAuditoria()
-                        .drop(1).debounce(2_000).collect { sincronizarAqui(app, container) }
-                }
-                while (true) {
-                    delay(60_000)
-                    sincronizarAqui(app, container)
-                }
-            }
+            enquantoNaTela(dono, container.banco.sincronizacaoDao().observarUltimaPosicaoDaAuditoria()) { sincronizarAqui(app, container) }
         }
     }
 

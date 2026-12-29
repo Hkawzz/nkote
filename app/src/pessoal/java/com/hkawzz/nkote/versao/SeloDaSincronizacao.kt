@@ -16,6 +16,12 @@ data class Selo(val texto: String, val tipo: Tipo, val detalhe: String? = null) 
     enum class Tipo { OK, ENVIADO, ATENCAO, ERRO }
 }
 
+/** v1.0.0 (item 9): enquanto o app espera a pasta (o Google Drive pode levar alguns segundos). */
+val SELO_BUSCANDO = Selo("Buscando…", Selo.Tipo.ENVIADO, "O NKote está esperando o Google Drive dizer se há novidade do PC. Dá para usar o app enquanto isso.")
+
+/** Uma busca mais rápida que isto não troca o selo: ele não pisca a cada minuto. */
+const val ESPERA_DO_BUSCANDO_MS = 300L
+
 /** Mais de um dia sem o PC buscar o que o celular enviou: o selo fica amarelo. */
 const val PC_ATRASADO_MS = 24 * 60 * 60_000L
 

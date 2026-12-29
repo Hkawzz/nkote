@@ -26,6 +26,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,6 +57,7 @@ import com.hkawzz.nkote.ui.theme.Espaco
 import com.hkawzz.nkote.ui.theme.RosaDespesa
 import com.hkawzz.nkote.ui.theme.VerdeEntrada
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -83,7 +85,14 @@ fun SeloNaInicio() {
     // As presenças mudam junto com o estado (cada sincronização regrava os dois).
     val presencas by produceState(emptyList(), estado) { value = withContext(Dispatchers.IO) { SincronizacaoPessoal.presencas(context).ler() } }
     val e = estado ?: return
-    val selo = seloDaSincronizacao(e, presencas, System.currentTimeMillis()) ?: return
+    // v1.0.0 (item 9): "Buscando…" enquanto espera a pasta, seja qual for o caminho (ao voltar, o minuto, o botão).
+    val esperando by SincronizacaoPessoal.buscando.collectAsState()
+    var buscando by remember { mutableStateOf(false) }
+    LaunchedEffect(esperando > 0) {
+        if (esperando > 0) delay(ESPERA_DO_BUSCANDO_MS)
+        buscando = esperando > 0
+    }
+    val selo = if (buscando) SELO_BUSCANDO else seloDaSincronizacao(e, presencas, System.currentTimeMillis()) ?: return
     val neutra = MaterialTheme.colorScheme.onSurfaceVariant
     val cor = corDo(selo.tipo, neutra)
 
@@ -111,9 +120,9 @@ fun SeloNaInicio() {
                     rodando = false
                 }
             },
-            enabled = !rodando,
+            enabled = !rodando && !buscando,
         ) {
-            if (rodando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+            if (rodando || buscando) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             else Icon(Icons.Rounded.Refresh, contentDescription = "Sincronizar agora")
         }
     }
